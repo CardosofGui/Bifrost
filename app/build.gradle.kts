@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     kotlin("jvm")
     kotlin("plugin.compose")
@@ -10,12 +12,15 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.components:components-resources:1.13.0")
     implementation("net.java.dev.jna:jna:5.19.1")
+    implementation("net.java.dev.jna:jna-platform:5.19.1")
     testImplementation(kotlin("test"))
 }
 
+val onMac = System.getProperty("os.name").startsWith("Mac")
 val nativeLibrary = layout.buildDirectory.file("native/macos-arm64/libbifrost.dylib")
 
 val compileNative by tasks.registering(Exec::class) {
+    onlyIf { onMac }
     inputs.file("native/Bifrost.swift")
     outputs.file(nativeLibrary)
     commandLine(
@@ -35,9 +40,16 @@ compose.desktop {
         )
         nativeDistributions {
             packageName = "Bifrost"
-            packageVersion = "1.1.0"
+            packageVersion = "1.2.0"
             modules("java.net.http", "jdk.crypto.ec")
-            appResourcesRootDir.set(layout.buildDirectory.dir("native"))
+            if (onMac) appResourcesRootDir.set(layout.buildDirectory.dir("native")) else targetFormats(TargetFormat.Exe)
+            windows {
+                iconFile.set(project.file("icons/Bifrost.ico"))
+                upgradeUuid = "6B0C6B52-6C0E-4E0B-9C1D-3E8B6A3F7D21"
+                perUserInstall = true
+                menu = true
+                shortcut = true
+            }
             macOS {
                 bundleID = "dev.bifrost.app"
                 iconFile.set(project.file("icons/Bifrost.icns"))

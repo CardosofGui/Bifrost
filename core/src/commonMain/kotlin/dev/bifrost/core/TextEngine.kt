@@ -3,6 +3,7 @@ package dev.bifrost.core
 enum class EngineFailure(val message: String) {
     NOT_INSTALLED("CLI não encontrada neste computador"),
     NOT_LOGGED_IN("Faça login na CLI pelo Terminal"),
+    UNSAFE_SCRIPT("Esta CLI é um script .cmd e não pode receber o texto com segurança"),
     INVALID_CONFIGURATION("Revise a configuração do agente"),
     KEY_REJECTED("A chave de API foi recusada"),
     MODEL_NOT_FOUND("Endereço ou modelo não encontrado"),

@@ -1,6 +1,6 @@
 package dev.bifrost.app.overlay
 
-import dev.bifrost.app.Selection
+import dev.bifrost.app.platform.Selection
 import dev.bifrost.core.Language
 import dev.bifrost.core.TextAction
 

@@ -51,12 +51,12 @@ class ClaudeEngine(
 
     private suspend fun ask(process: Process, prompt: EnginePrompt): String? = process.exchange(timeout) {
         try {
-            it.outputWriter().apply {
+            it.outputWriter(Charsets.UTF_8).apply {
                 write(userMessage(prompt.user))
                 newLine()
                 flush()
             }
-            it.inputReader().lineSequence().mapNotNull(::parseResult).firstOrNull()
+            it.inputReader(Charsets.UTF_8).lineSequence().mapNotNull(::parseResult).firstOrNull()
         } catch (_: IOException) {
             null
         }

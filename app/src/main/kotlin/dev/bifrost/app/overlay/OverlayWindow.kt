@@ -2,7 +2,7 @@ package dev.bifrost.app.overlay
 
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.IntSize
-import dev.bifrost.app.Selection
+import dev.bifrost.app.platform.Selection
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.Point

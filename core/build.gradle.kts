@@ -19,5 +19,6 @@ kotlin {
 
 tasks.withType<Test>().configureEach {
     inputs.property("live", providers.environmentVariable("BIFROST_LIVE").orElse("0"))
+    if (System.getProperty("os.name").startsWith("Windows")) filter { excludeTestsMatching("*.UnixCliTest") }
     testLogging { showStandardStreams = true }
 }

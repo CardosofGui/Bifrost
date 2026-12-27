@@ -1,5 +1,7 @@
 package dev.bifrost.app
 
+import dev.bifrost.app.platform.Selection
+import dev.bifrost.app.platform.currentPlatform
 import dev.bifrost.app.overlay.OfferContext
 import dev.bifrost.app.overlay.OverlayContent
 import dev.bifrost.app.overlay.OverlayState
@@ -24,7 +26,7 @@ fun main() {
         overlay = OverlayWindow()
         overlay.window.setContent { OverlayContent(OverlayState.Offer(context), NoOverlayActions, overlay::fit) }
         overlay.preload()
-        panel = PanelController(CoroutineScope(Dispatchers.Default), store, {}, {})
+        panel = PanelController(CoroutineScope(Dispatchers.Default), store, currentPlatform(), {}, {})
     }
     repeat(3) {
         SwingUtilities.invokeAndWait { overlay.showAt(selection) }

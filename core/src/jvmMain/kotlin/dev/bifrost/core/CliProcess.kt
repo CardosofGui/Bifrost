@@ -10,11 +10,22 @@ import java.io.File
 import java.nio.file.Path
 import kotlin.time.Duration
 
-internal fun startCli(command: List<String>): Process = ProcessBuilder(command)
+private val backslashesBeforeQuote = Regex("""(\\*)"""")
+private val trailingBackslashes = Regex("""(\\+)$""")
+
+internal fun quoteForWindows(argument: String): String {
+    if (argument.isNotEmpty() && argument.none { it.isWhitespace() || it == '"' }) return argument
+    val escaped = argument.replace(backslashesBeforeQuote, """$1$1\\"""").replace(trailingBackslashes, "$1$1")
+    return "\"$escaped\""
+}
+
+internal fun startCli(command: List<String>): Process = ProcessBuilder(if (isWindows) command.map(::quoteForWindows) else command)
     .directory(File(System.getProperty("java.io.tmpdir")))
     .apply {
         val binaries = Path.of(command.first()).toAbsolutePath().parent
-        environment()["PATH"] = listOf(binaries.toString(), "/opt/homebrew/bin", System.getenv("PATH").orEmpty()).joinToString(":")
+        val extra = if (isWindows) emptyList() else listOf("/opt/homebrew/bin")
+        val name = environment().keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
+        environment()[name] = (listOf(binaries.toString()) + extra + System.getenv("PATH").orEmpty()).joinToString(File.pathSeparator)
     }
     .start()
 

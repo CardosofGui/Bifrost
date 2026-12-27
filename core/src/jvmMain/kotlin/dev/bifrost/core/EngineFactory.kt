@@ -12,7 +12,10 @@ fun createEngine(
 
 private fun builtInEngine(config: EngineConfig.BuiltIn, locator: ExecutableLocator): TextEngine {
     val executable = locator.find(config.command) ?: throw EngineException(EngineFailure.NOT_INSTALLED, config.kind.label)
-    if (config.kind == EngineKind.CLAUDE) return ClaudeEngine(executable)
+    if (config.kind == EngineKind.CLAUDE) {
+        if (executable.isBatchScript()) throw EngineException(EngineFailure.UNSAFE_SCRIPT, "instale o Claude Code nativo")
+        return ClaudeEngine(executable)
+    }
     return OneShotCliEngine(
         listOf(
             executable.toString(), "exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
@@ -24,6 +27,9 @@ private fun builtInEngine(config: EngineConfig.BuiltIn, locator: ExecutableLocat
 private fun customEngine(cli: CustomCli, locator: ExecutableLocator): TextEngine {
     val words = parseCommandLine(cli.commandLine) ?: throw EngineException(EngineFailure.INVALID_CONFIGURATION, cli.name)
     val executable = locator.find(words.first()) ?: throw EngineException(EngineFailure.NOT_INSTALLED, words.first())
+    if (executable.isBatchScript() && words.any { PROMPT_PLACEHOLDER in it }) {
+        throw EngineException(EngineFailure.UNSAFE_SCRIPT, "remova $PROMPT_PLACEHOLDER do comando")
+    }
     return OneShotCliEngine(listOf(executable.toString()) + words.drop(1))
 }
 

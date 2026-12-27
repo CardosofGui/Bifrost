@@ -11,7 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import dev.bifrost.app.LoginItemStatus
+import dev.bifrost.app.platform.LoginItemStatus
+import dev.bifrost.app.platform.PlatformLabels
 import dev.bifrost.app.ui.BifrostIcon
 import dev.bifrost.app.ui.CardRow
 import dev.bifrost.app.ui.IconButton
@@ -70,7 +71,7 @@ private val scopeModes = listOf(ScopeMode.ONLY_SELECTED to "Só nos escolhidos",
 fun PreferencesScreen(state: PanelState, actions: PanelActions) {
     SubScreen("Preferências", Screen.Home, actions) {
         CardRow(minHeight = 72.dp) {
-            TitleAndDetail("Abrir junto com o Mac", loginItemDetail(state.loginItem))
+            TitleAndDetail(state.labels.openAtLogin, loginItemDetail(state.loginItem, state.labels))
             Toggle(state.loginItem != LoginItemStatus.DISABLED, actions::setLoginItem)
         }
         Spacer(Modifier.height(9.dp))
@@ -87,8 +88,8 @@ fun PreferencesScreen(state: PanelState, actions: PanelActions) {
     }
 }
 
-private fun loginItemDetail(status: LoginItemStatus) = when (status) {
-    LoginItemStatus.NEEDS_APPROVAL -> "Aprove em Ajustes > Geral > Itens de Início"
-    LoginItemStatus.ENABLED -> "O Bifrost fica pronto ao ligar o Mac"
+private fun loginItemDetail(status: LoginItemStatus, labels: PlatformLabels) = when (status) {
+    LoginItemStatus.NEEDS_APPROVAL -> labels.openAtLoginNeedsApproval
+    LoginItemStatus.ENABLED -> labels.openAtLoginEnabled
     LoginItemStatus.DISABLED -> "Desligado"
 }

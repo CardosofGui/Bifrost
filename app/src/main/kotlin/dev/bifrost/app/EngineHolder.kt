@@ -16,8 +16,9 @@ import kotlin.time.Duration.Companion.minutes
 
 class EngineHolder(
     private val scope: CoroutineScope,
+    private val apiKey: (String) -> String?,
     private val idleLimit: Duration = 10.minutes,
-    private val create: (EngineConfig) -> TextEngine = { createEngine(it, MacPlatform::apiKey) },
+    private val create: (EngineConfig) -> TextEngine = { createEngine(it, apiKey) },
 ) : AutoCloseable {
     private var config: EngineConfig? = null
     private var engine: TextEngine? = null

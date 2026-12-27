@@ -1,5 +1,7 @@
 package dev.bifrost.app
 
+import dev.bifrost.app.platform.Selection
+import dev.bifrost.app.platform.currentPlatform
 import dev.bifrost.app.overlay.OverlayWindow
 import dev.bifrost.app.panel.PANEL_HEIGHT
 import dev.bifrost.app.panel.PANEL_WIDTH
@@ -19,6 +21,8 @@ import kotlin.test.assertTrue
 class RealWindowTest {
     private val enabled = System.getenv("BIFROST_WINDOWS") == "1"
 
+    private val platform = currentPlatform()
+
     private fun onUi(action: () -> Unit) = SwingUtilities.invokeAndWait(action)
 
     @Test
@@ -27,7 +31,7 @@ class RealWindowTest {
         val directory = Files.createTempDirectory("bifrost-window")
         val store = SettingsStore(directory.resolve("settings.json"))
         lateinit var panel: PanelController
-        onUi { panel = PanelController(CoroutineScope(Dispatchers.Default), store, {}, {}) }
+        onUi { panel = PanelController(CoroutineScope(Dispatchers.Default), store, platform, {}, {}) }
         val before = Window.getWindows().filter { it.isVisible }.toSet()
         onUi { panel.toggle(400) }
         Thread.sleep(1_500)
@@ -56,16 +60,16 @@ class RealWindowTest {
     }
 
     @Test
-    fun keychainStoresUpdatesAndDeletes() {
+    fun secretStoreSavesUpdatesAndDeletes() {
         if (!enabled) return
         val account = "https://bifrost-test.invalid"
         try {
-            assertTrue(MacPlatform.saveApiKey(account, "primeira"))
-            assertTrue(MacPlatform.saveApiKey(account, "segunda-ç"))
-            assertEquals("segunda-ç", MacPlatform.apiKey(account))
+            assertTrue(platform.saveApiKey(account, "primeira"))
+            assertTrue(platform.saveApiKey(account, "segunda-ç"))
+            assertEquals("segunda-ç", platform.apiKey(account))
         } finally {
-            MacPlatform.deleteApiKey(account)
+            platform.deleteApiKey(account)
         }
-        assertEquals(null, MacPlatform.apiKey(account))
+        assertEquals(null, platform.apiKey(account))
     }
 }

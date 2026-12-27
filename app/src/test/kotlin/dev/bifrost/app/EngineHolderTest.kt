@@ -29,7 +29,7 @@ class EngineHolderTest {
     @Test
     fun coolsDownOnlyWhenIdle() = runBlocking {
         val engine = SlowEngine()
-        val holder = EngineHolder(CoroutineScope(Dispatchers.Default), 150.milliseconds) { engine }
+        val holder = EngineHolder(CoroutineScope(Dispatchers.Default), { null }, 150.milliseconds) { engine }
         holder.run(EngineConfig.Claude, TextRequest.Translate("Oi", Language.PORTUGUESE, Language.SPANISH))
         assertEquals(0, engine.coolDowns.get())
         delay(400)

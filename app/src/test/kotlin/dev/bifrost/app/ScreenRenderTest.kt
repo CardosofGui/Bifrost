@@ -1,5 +1,6 @@
 package dev.bifrost.app
 
+import dev.bifrost.app.platform.Selection
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -17,6 +18,7 @@ import dev.bifrost.app.panel.PanelActions
 import dev.bifrost.app.panel.PanelContent
 import dev.bifrost.app.panel.PanelState
 import dev.bifrost.app.panel.Screen
+import dev.bifrost.app.platform.PlatformLabels
 import dev.bifrost.core.AppRef
 import dev.bifrost.core.AppScope
 import dev.bifrost.core.BuiltInAction
@@ -85,7 +87,7 @@ class ScreenRenderTest {
             "apps" to Screen.Apps, "preferences" to Screen.Preferences,
         )
         screens.forEach { (name, target) ->
-            val state = PanelState().apply {
+            val state = PanelState(PlatformLabels.MAC).apply {
                 settings = this@ScreenRenderTest.settings
                 screen = target
                 installedCommands = setOf(EngineConfig.Claude, EngineConfig.Codex)

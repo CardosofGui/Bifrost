@@ -95,7 +95,7 @@ private fun HomeScreen(state: PanelState, actions: PanelActions) {
                 actions.open(if (settings.engine == EngineKind.API) Screen.AgentApi else Screen.Agent)
             }
         }
-        Label("⌥ Espaço   para abrir o Bifrost", 12, color = Palette.TextMuted, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
+        Label("${state.labels.shortcut}   para abrir o Bifrost", 12, color = Palette.TextMuted, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
     }
 }
 

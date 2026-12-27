@@ -106,7 +106,7 @@ fun AgentApiScreen(state: PanelState, actions: PanelActions) {
             Label("Use https://. O http:// só vale para localhost.", 12, color = Palette.Danger, modifier = Modifier.padding(top = 8.dp))
         }
         SectionLabel("Chave de API", Modifier.padding(top = 20.dp, bottom = 10.dp))
-        TextInput(draft.key, keyPlaceholder(state.hasStoredKey, endpoint?.isLocal == true), secret = true) { actions.editApi(draft.copy(key = it)) }
+        TextInput(draft.key, keyPlaceholder(state, endpoint?.isLocal == true), secret = true) { actions.editApi(draft.copy(key = it)) }
         if (state.hasStoredKey) LinkButton("Esquecer chave salva", color = Palette.Danger, size = 12, onClick = actions::forgetApiKey)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("Modelo", Modifier.weight(1f))
@@ -117,7 +117,7 @@ fun AgentApiScreen(state: PanelState, actions: PanelActions) {
             ModelList(state.models, Modifier.weight(1f, fill = false)) { showModels = false; actions.editApi(draft.copy(model = it)) }
         } else {
             Label(
-                "O agente recebe o trecho selecionado e as instruções do Bifrost. A chave fica no Keychain do Mac.",
+                "O agente recebe o trecho selecionado e as instruções do Bifrost. A chave fica no ${state.labels.secretStore}.",
                 12, color = Palette.TextMuted, modifier = Modifier.padding(top = 14.dp), maxLines = 3,
             )
         }
@@ -127,8 +127,8 @@ fun AgentApiScreen(state: PanelState, actions: PanelActions) {
     }
 }
 
-private fun keyPlaceholder(stored: Boolean, local: Boolean) = when {
-    stored -> "Chave salva no Keychain"
+private fun keyPlaceholder(state: PanelState, local: Boolean) = when {
+    state.hasStoredKey -> "Chave salva no ${state.labels.secretStore}"
     local -> "Opcional neste computador"
     else -> "Cole a sua chave"
 }

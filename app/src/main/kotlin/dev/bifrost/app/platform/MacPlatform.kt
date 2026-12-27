@@ -1,36 +1,14 @@
-package dev.bifrost.app
+package dev.bifrost.app.platform
 
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
-import dev.bifrost.core.AppRef
 import dev.bifrost.core.Language
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.awt.Window
 import java.io.File
-
-enum class WatchEvent { SELECTION_MAY_HAVE_CHANGED, USER_INTERACTED, ACTIVE_APP_CHANGED, SHORTCUT_PRESSED }
-
-enum class LoginItemStatus { DISABLED, ENABLED, NEEDS_APPROVAL }
-
-enum class ReplaceMethod { FAILED, DIRECT, PASTE }
-
-@Serializable
-data class ActiveApp(val pid: Int, val bundleId: String, val name: String) {
-    val ref get() = AppRef(bundleId, name)
-}
-
-@Serializable
-data class Selection(
-    val text: String,
-    val pid: Int,
-    val x: Double,
-    val y: Double,
-    val width: Double,
-    val height: Double,
-    val editable: Boolean,
-)
+import kotlin.io.path.Path
 
 internal fun interface WatchCallback : Callback {
     fun invoke(event: Int)
@@ -57,7 +35,11 @@ internal interface BifrostLibrary : Library {
     fun bf_watch(callback: WatchCallback)
 }
 
-object MacPlatform {
+object MacPlatform : Platform {
+    override val settingsFile = Path(System.getProperty("user.home"), "Library", "Application Support", "Bifrost", "settings.json")
+    override val labels = PlatformLabels.MAC
+    override val opensPanelAtBottom = false
+
     private val library = Native.load(
         File(System.getProperty("compose.application.resources.dir"), "libbifrost.dylib").path,
         BifrostLibrary::class.java,
@@ -66,47 +48,49 @@ object MacPlatform {
     private var activeCallback: WatchCallback? = null
     private var shortcutCallback: WatchCallback? = null
 
-    fun isTrusted(prompt: Boolean = false) = library.bf_is_trusted(prompt.toNative()) != 0.toByte()
+    override fun isTrusted(prompt: Boolean) = library.bf_is_trusted(prompt.toNative()) != 0.toByte()
 
-    fun activeApp(): ActiveApp? = library.bf_active_app().consume()?.let { Json.decodeFromString<ActiveApp>(it) }
+    override fun activeApp(): ActiveApp? = library.bf_active_app().consume()?.let { Json.decodeFromString<ActiveApp>(it) }
 
-    fun runningApps(): List<ActiveApp> =
+    override fun runningApps(): List<ActiveApp> =
         library.bf_running_apps().consume()?.let { Json.decodeFromString<List<ActiveApp>>(it) }.orEmpty()
 
-    fun activate() = library.bf_activate()
+    override fun activate(window: Window) = library.bf_activate()
 
-    fun isAlreadyRunning() = library.bf_is_already_running() != 0.toByte()
+    override fun keepUnfocused(window: Window) = Unit
 
-    fun loginItemStatus(): LoginItemStatus = LoginItemStatus.entries[library.bf_login_item_status()]
+    override fun isAlreadyRunning() = library.bf_is_already_running() != 0.toByte()
 
-    fun setLoginItem(enabled: Boolean): Boolean = library.bf_set_login_item(enabled.toNative()) != 0.toByte()
+    override fun loginItemStatus(): LoginItemStatus = LoginItemStatus.entries[library.bf_login_item_status()]
 
-    fun onShortcut(action: () -> Unit) {
+    override fun setLoginItem(enabled: Boolean): Boolean = library.bf_set_login_item(enabled.toNative()) != 0.toByte()
+
+    override fun onShortcut(action: () -> Unit) {
         val callback = WatchCallback { action() }
         shortcutCallback = callback
         library.bf_register_shortcut(callback)
     }
 
-    fun apiKey(origin: String): String? = library.bf_read_secret(origin).consume()
+    override fun apiKey(origin: String): String? = library.bf_read_secret(origin).consume()
 
-    fun saveApiKey(origin: String, key: String): Boolean = library.bf_save_secret(origin, key) != 0.toByte()
+    override fun saveApiKey(origin: String, key: String): Boolean = library.bf_save_secret(origin, key) != 0.toByte()
 
-    fun deleteApiKey(origin: String) = library.bf_delete_secret(origin)
+    override fun deleteApiKey(origin: String) = library.bf_delete_secret(origin)
 
-    fun prepare(app: ActiveApp) = library.bf_prepare_app(app.pid)
+    override fun prepare(app: ActiveApp) = library.bf_prepare_app(app.pid)
 
-    fun readSelection(app: ActiveApp, allowCopy: Boolean): Selection? =
+    override fun readSelection(app: ActiveApp, allowCopy: Boolean): Selection? =
         library.bf_read_selection(app.pid, allowCopy.toNative()).consume()?.let { Json.decodeFromString<Selection>(it) }
 
-    fun detectLanguage(text: String, preferred: Collection<Language>): Language? =
+    override fun detectLanguage(text: String, preferred: Collection<Language>): Language? =
         library.bf_detect_language(text, Language.entries.codes(), preferred.codes()).consume()?.let(Language::fromCode)
 
-    fun replace(selection: Selection, text: String): ReplaceMethod =
+    override fun replace(selection: Selection, text: String): ReplaceMethod =
         ReplaceMethod.entries[library.bf_replace_selection(text, selection.pid, false.toNative())]
 
-    fun copy(text: String) = library.bf_copy(text)
+    override fun copy(text: String) = library.bf_copy(text)
 
-    fun watch(onEvent: (WatchEvent) -> Unit) {
+    override fun watch(onEvent: (WatchEvent) -> Unit) {
         val callback = WatchCallback { onEvent(WatchEvent.entries[it]) }
         activeCallback = callback
         library.bf_watch(callback)

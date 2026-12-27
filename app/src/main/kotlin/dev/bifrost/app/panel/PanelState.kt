@@ -3,7 +3,8 @@ package dev.bifrost.app.panel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dev.bifrost.app.LoginItemStatus
+import dev.bifrost.app.platform.LoginItemStatus
+import dev.bifrost.app.platform.PlatformLabels
 import dev.bifrost.core.ApiConfig
 import dev.bifrost.core.AppRef
 import dev.bifrost.core.CustomCli
@@ -38,7 +39,7 @@ sealed interface ConnectionTest {
     data class Failed(val message: String) : ConnectionTest
 }
 
-class PanelState {
+class PanelState(val labels: PlatformLabels) {
     var screen by mutableStateOf<Screen>(Screen.Home)
     var settings by mutableStateOf(Settings())
     var activeApp by mutableStateOf<AppRef?>(null)

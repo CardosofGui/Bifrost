@@ -1,7 +1,7 @@
 package dev.bifrost.app.panel
 
+import dev.bifrost.app.platform.Platform
 import androidx.compose.ui.awt.ComposeWindow
-import dev.bifrost.app.MacPlatform
 import dev.bifrost.app.PanelNavigator
 import dev.bifrost.app.overlay.usableScreenAt
 import dev.bifrost.core.ApiClient
@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.awt.MouseInfo
 import java.awt.Point
+import java.awt.Rectangle
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import javax.swing.SwingUtilities
@@ -32,13 +33,19 @@ import kotlin.time.measureTime
 private const val REOPEN_GUARD_NANOS = 250_000_000L
 private const val SCREEN_MARGIN = 8
 
+internal fun panelTop(screen: Rectangle, height: Int, atBottom: Boolean): Int {
+    val top = screen.y + SCREEN_MARGIN
+    return if (atBottom) maxOf(top, screen.y + screen.height - height - SCREEN_MARGIN) else top
+}
+
 class PanelController(
     private val scope: CoroutineScope,
     private val store: SettingsStore,
+    private val platform: Platform,
     private val onSettingsChanged: () -> Unit,
     private val onQuit: () -> Unit,
 ) : PanelActions, PanelNavigator {
-    private val state = PanelState().apply { settings = store.settings.value }
+    private val state = PanelState(platform.labels).apply { settings = store.settings.value }
     private var trayX: Int? = null
     private var closedAt = 0L
     private var connectionJob: Job? = null
@@ -90,7 +97,7 @@ class PanelController(
         state.screen = screen
     }
 
-    override fun testConnection(config: EngineConfig) = runTest { createEngine(config, MacPlatform::apiKey) }
+    override fun testConnection(config: EngineConfig) = runTest { createEngine(config, platform::apiKey) }
 
     override fun editApi(draft: ApiDraft) {
         val sameServer = draft.config.endpoint?.origin == state.apiDraft.config.endpoint?.origin
@@ -122,8 +129,8 @@ class PanelController(
     override fun connectApi() {
         val draft = state.apiDraft
         val endpoint = draft.config.endpoint?.takeIf { draft.config.isComplete } ?: return
-        if (draft.key.isNotBlank() && !MacPlatform.saveApiKey(endpoint.origin, draft.key.trim())) {
-            state.connection = ConnectionTest.Failed("Não foi possível guardar a chave no Keychain")
+        if (draft.key.isNotBlank() && !platform.saveApiKey(endpoint.origin, draft.key.trim())) {
+            state.connection = ConnectionTest.Failed("Não foi possível guardar a chave no ${platform.labels.secretStore}")
             return
         }
         state.apiDraft = draft.copy(key = "")
@@ -132,18 +139,18 @@ class PanelController(
     }
 
     override fun forgetApiKey() {
-        state.apiDraft.config.endpoint?.let { MacPlatform.deleteApiKey(it.origin) }
+        state.apiDraft.config.endpoint?.let { platform.deleteApiKey(it.origin) }
         refreshStoredKey()
     }
 
     private fun draftKey(): (String) -> String? {
         val typed = state.apiDraft.key.trim()
-        return if (typed.isEmpty()) MacPlatform::apiKey else { _ -> typed }
+        return if (typed.isEmpty()) platform::apiKey else { _ -> typed }
     }
 
     private fun refreshStoredKey() {
         val origin = state.apiDraft.config.endpoint?.origin
-        state.hasStoredKey = origin != null && MacPlatform.apiKey(origin) != null
+        state.hasStoredKey = origin != null && platform.apiKey(origin) != null
     }
 
     private fun runTest(create: () -> TextEngine) {
@@ -172,8 +179,8 @@ class PanelController(
     }
 
     override fun setLoginItem(enabled: Boolean) {
-        MacPlatform.setLoginItem(enabled)
-        state.loginItem = MacPlatform.loginItemStatus()
+        platform.setLoginItem(enabled)
+        state.loginItem = platform.loginItemStatus()
     }
 
     override fun close() {
@@ -208,14 +215,14 @@ class PanelController(
         val current = window ?: createWindow().also { window = it }
         current.location = panelLocation()
         current.isVisible = true
-        MacPlatform.activate()
+        platform.activate(current)
         current.toFront()
         current.requestFocus()
     }
 
     private fun refreshEnvironment() {
-        state.loginItem = MacPlatform.loginItemStatus()
-        state.runningApps = MacPlatform.runningApps().map { it.ref }.sortedBy { it.name.lowercase() }
+        state.loginItem = platform.loginItemStatus()
+        state.runningApps = platform.runningApps().map { it.ref }.sortedBy { it.name.lowercase() }
         refreshInstalled()
     }
 
@@ -236,6 +243,6 @@ class PanelController(
         val screen = usableScreenAt(MouseInfo.getPointerInfo()?.location ?: Point(0, 0))
         val rightmost = screen.x + screen.width - PANEL_WIDTH - SCREEN_MARGIN
         val wanted = trayX?.let { it - PANEL_WIDTH / 2 } ?: rightmost
-        return Point(wanted.coerceIn(screen.x + SCREEN_MARGIN, maxOf(screen.x + SCREEN_MARGIN, rightmost)), screen.y + SCREEN_MARGIN)
+        return Point(wanted.coerceIn(screen.x + SCREEN_MARGIN, maxOf(screen.x + SCREEN_MARGIN, rightmost)), panelTop(screen, PANEL_HEIGHT, platform.opensPanelAtBottom))
     }
 }

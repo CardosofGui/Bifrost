@@ -35,13 +35,13 @@ class OneShotCliEngine(
         val message = "${prompt.system}\n\n${prompt.user}"
         val readsInput = command.none { PROMPT_PLACEHOLDER in it }
         return startCli(command.map { it.replace(PROMPT_PLACEHOLDER, message) }).exchange(timeout) { process ->
-            val errors = async { process.errorReader().readText() }
+            val errors = async { process.errorReader(Charsets.UTF_8).readText() }
             try {
-                process.outputWriter().use { if (readsInput) it.write(message) }
+                process.outputWriter(Charsets.UTF_8).use { if (readsInput) it.write(message) }
             } catch (_: IOException) {
                 throw cliFailure(errors.await())
             }
-            val answer = process.inputReader().readText()
+            val answer = process.inputReader(Charsets.UTF_8).readText()
             if (process.waitFor() != 0) throw cliFailure(errors.await())
             answer.replace(ansiCodes, "").withoutReasoning()
         }

@@ -1,5 +1,6 @@
 package dev.bifrost.app
 
+import dev.bifrost.app.platform.currentPlatform
 import dev.bifrost.core.Language
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -20,11 +21,11 @@ class LanguageDetectionTest {
             "Thanks for the update" to Language.ENGLISH,
             "会議は明日です" to Language.JAPANESE,
         )
-        assertEquals(samples, samples.mapValues { MacPlatform.detectLanguage(it.key, rules) })
+        assertEquals(samples, samples.mapValues { currentPlatform().detectLanguage(it.key, rules) })
     }
 
     @Test
     fun ambiguousSlangStaysWithinConfiguredRules() {
-        assertContains(rules, MacPlatform.detectLanguage("Show, blz", rules))
+        assertContains(rules, currentPlatform().detectLanguage("Show, blz", rules))
     }
 }

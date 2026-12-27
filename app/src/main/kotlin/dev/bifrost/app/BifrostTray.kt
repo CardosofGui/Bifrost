@@ -1,5 +1,6 @@
 package dev.bifrost.app
 
+import dev.bifrost.core.isWindows
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.RenderingHints
@@ -11,6 +12,7 @@ import java.awt.image.BufferedImage
 
 fun installTray(onClick: (Int) -> Unit) {
     val icon = TrayIcon(rainbowImage(), "Bifrost")
+    icon.isImageAutoSize = isWindows
     icon.addMouseListener(object : MouseAdapter() {
         override fun mousePressed(event: MouseEvent) = onClick(event.xOnScreen)
     })

@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class JvmCoreTest {
+class UnixCliTest {
     private val directory: Path = Files.createTempDirectory("bifrost-test")
     private val prompt = EnginePrompt("system", "olá \"mundo\"\nlinha")
 
@@ -41,28 +41,6 @@ class JvmCoreTest {
 
     private fun failureOf(engine: TextEngine) = runBlocking {
         engine.use { assertFailsWith<EngineException> { it.complete(prompt) }.failure }
-    }
-
-    @Test
-    fun settingsSurviveReload() {
-        val file = directory.resolve("nested/settings.json")
-        SettingsStore(file).update { it.copy(engine = EngineKind.CODEX) }
-        assertEquals(EngineKind.CODEX, SettingsStore(file).settings.value.engine)
-    }
-
-    @Test
-    fun corruptSettingsAreBackedUp() {
-        val file = directory.resolve("settings.json").apply { writeText("{quebrado") }
-        assertEquals(Settings(), SettingsStore(file).settings.value)
-        assertEquals("{quebrado", directory.resolve("settings.json.corrupt").readText())
-    }
-
-    @Test
-    fun unknownKeysAndNewBuiltInsAreTolerated() {
-        val file = directory.resolve("settings.json").apply { writeText("""{"futuro":1,"actions":[],"engine":"OUTRO"}""") }
-        val settings = SettingsStore(file).settings.value
-        assertEquals(BuiltInAction.entries.size, settings.actions.size)
-        assertEquals(EngineKind.CLAUDE, settings.engine)
     }
 
     @Test

@@ -1,0 +1,144 @@
+package dev.bifrost.app.platform.windows
+
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+import com.sun.jna.WString
+import dev.bifrost.app.platform.ActiveApp
+import dev.bifrost.app.platform.Platform
+import dev.bifrost.app.platform.PlatformLabels
+import dev.bifrost.app.platform.ReplaceMethod
+import dev.bifrost.app.platform.Selection
+import dev.bifrost.app.platform.WatchEvent
+import dev.bifrost.core.Language
+import java.awt.GraphicsConfiguration
+import java.awt.GraphicsEnvironment
+import java.awt.Window
+import kotlin.io.path.Path
+
+private const val ALREADY_EXISTS = 183
+private const val EXTENDED_STYLE = -20
+private const val NO_ACTIVATE_TOOL_WINDOW = 0x08000080L
+
+object WindowsPlatform : Platform {
+    override val settingsFile = Path(System.getenv("APPDATA") ?: System.getProperty("user.home"), "Bifrost", "settings.json")
+    override val labels = PlatformLabels.WINDOWS
+    override val opensPanelAtBottom = true
+
+    private val input by lazy(::WindowsInput)
+    private val automation by lazy(::UiAutomation)
+    private val clipboard by lazy { WindowsClipboard { input.window } }
+
+    override fun isTrusted(prompt: Boolean) = true
+
+    override fun activeApp(): ActiveApp? = WindowsApps.active()
+
+    override fun runningApps(): List<ActiveApp> = WindowsApps.running()
+
+    override fun activate(window: Window) {
+        user32.SetForegroundWindow(Native.getComponentPointer(window))
+    }
+
+    override fun keepUnfocused(window: Window) {
+        window.addNotify()
+        val handle = Native.getComponentPointer(window)
+        val style = Pointer.nativeValue(user32.GetWindowLongPtrW(handle, EXTENDED_STYLE))
+        user32.SetWindowLongPtrW(handle, EXTENDED_STYLE, Pointer(style or NO_ACTIVATE_TOOL_WINDOW))
+    }
+
+    override fun isAlreadyRunning(): Boolean {
+        kernel32.CreateMutexW(null, false, WString("Local\\dev.bifrost.app"))
+        return Native.getLastError() == ALREADY_EXISTS
+    }
+
+    override fun loginItemStatus() = WindowsLoginItem.status()
+
+    override fun setLoginItem(enabled: Boolean) = WindowsLoginItem.set(enabled)
+
+    override fun onShortcut(action: () -> Unit) {
+        input.onShortcut = action
+        input.start()
+    }
+
+    override fun watch(onEvent: (WatchEvent) -> Unit) {
+        automation.warmUp()
+        input.onEvent = onEvent
+        input.start()
+    }
+
+    override fun apiKey(origin: String) = WindowsCredentials.read(origin)
+
+    override fun saveApiKey(origin: String, key: String) = WindowsCredentials.save(origin, key)
+
+    override fun deleteApiKey(origin: String) = WindowsCredentials.delete(origin)
+
+    override fun prepare(app: ActiveApp) = Unit
+
+    override fun readSelection(app: ActiveApp, allowCopy: Boolean): Selection? {
+        if (app.pid == ownPid || activeApp()?.pid != app.pid) return null
+        val report = automation.inspect(app.pid) ?: return null
+        if (report.secure) return null
+        val found = if (WindowsApps.isElectron(app.pid)) electronSelection(report, allowCopy) else report.selection
+        return found?.toSelection(app.pid)
+    }
+
+    override fun detectLanguage(text: String, preferred: Collection<Language>) = WindowsLanguageDetector.detect(text, preferred)
+
+    override fun replace(selection: Selection, text: String): ReplaceMethod {
+        if (activeApp()?.pid != selection.pid || automation.isFocusSecure()) return ReplaceMethod.FAILED
+        val saved = clipboard.snapshot()
+        if (!clipboard.setText(text, temporary = saved != null)) return ReplaceMethod.FAILED
+        val ownChange = clipboard.changeCount
+        val pasted = pressWithControl(VK_V)
+        Thread.sleep(400)
+        if (saved != null && clipboard.changeCount == ownChange) clipboard.restore(saved)
+        return if (pasted) ReplaceMethod.PASTE else ReplaceMethod.FAILED
+    }
+
+    override fun copy(text: String) {
+        clipboard.setText(text, temporary = false)
+    }
+
+    private fun electronSelection(report: FocusReport, allowCopy: Boolean): SelectedText? = when {
+        report.editable -> report.selection?.takeIf(SelectedText::editable)
+        allowCopy -> copySelection()
+        else -> null
+    }
+
+    private fun copySelection(): SelectedText? {
+        val saved = clipboard.snapshot()?.takeIf(ClipboardSnapshot::isComplete) ?: return null
+        val original = clipboard.changeCount
+        if (!pressWithControl(VK_INSERT)) return null
+        repeat(30) {
+            Thread.sleep(10)
+            if (clipboard.changeCount != original) {
+                Thread.sleep(20)
+                val text = clipboard.text()
+                clipboard.restore(saved)
+                return text?.takeIf(String::isNotBlank)?.let { SelectedText(it, null, editable = false) }
+            }
+        }
+        return null
+    }
+
+    private fun SelectedText.toSelection(pid: Int): Selection {
+        val pointer = pointerLocation()
+        val physical = bounds ?: Bounds(pointer.x.toDouble(), pointer.y.toDouble(), 0.0, 0.0)
+        val area = monitorAt(physical)?.let { toLogical(physical, it.bounds.x, it.bounds.y, it.defaultTransform.scaleX) } ?: physical
+        return Selection(text, pid, area.left, area.top, area.width, area.height, editable)
+    }
+
+    private fun monitorAt(physical: Bounds): GraphicsConfiguration? =
+        GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration }.firstOrNull {
+            val scale = it.defaultTransform.scaleX
+            val area = it.bounds
+            physical.left >= area.x && physical.left < area.x + area.width * scale &&
+                physical.top >= area.y && physical.top < area.y + area.height * scale
+        }
+}
+
+internal fun toLogical(physical: Bounds, monitorX: Int, monitorY: Int, scale: Double) = Bounds(
+    monitorX + (physical.left - monitorX) / scale,
+    monitorY + (physical.top - monitorY) / scale,
+    physical.width / scale,
+    physical.height / scale,
+)
