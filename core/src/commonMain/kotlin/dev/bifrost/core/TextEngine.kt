@@ -7,6 +7,7 @@ enum class EngineFailure(val message: String) {
     INVALID_CONFIGURATION("Revise a configuração do agente"),
     KEY_REJECTED("A chave de API foi recusada"),
     MODEL_NOT_FOUND("Endereço ou modelo não encontrado"),
+    MODEL_UNAVAILABLE("Este modelo não está disponível na sua CLI"),
     RATE_LIMITED("O limite de uso da API foi atingido"),
     UNREACHABLE("Não foi possível conectar ao endereço da API"),
     TIMED_OUT("O agente demorou demais para responder"),

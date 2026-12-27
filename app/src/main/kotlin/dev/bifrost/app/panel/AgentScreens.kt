@@ -49,8 +49,8 @@ fun AgentScreen(state: PanelState, actions: PanelActions) {
         SegmentedControl(tabs, Screen.Agent) { actions.open(it) }
         SectionLabel("Ferramentas", Modifier.padding(top = 24.dp, bottom = 10.dp))
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf(EngineConfig.Claude, EngineConfig.Codex).forEach { config ->
-                CliRow(config.kind.label, config.command, config, state) { actions.change { it.copy(engine = config.kind) } }
+            settings.builtInClis.forEach { config ->
+                CliRow(config.kind.label, "Modelo: ${modelLabel(config, state.codexModels)}", config, state, { actions.open(Screen.Model(config.kind)) }) { actions.change { it.copy(engine = config.kind) } }
             }
             settings.customClis.forEach { cli ->
                 CliRow(cli.name, cli.commandLine, EngineConfig.Cli(cli), state, { actions.open(Screen.CliEditor(cli)) }) {
@@ -73,7 +73,7 @@ private fun CliRow(name: String, command: String, config: EngineConfig, state: P
     CardRow(if (installed) onSelect else null, background = if (selected) Palette.CardSelected else Palette.Card) {
         Icon(BifrostIcon.TERMINAL, if (installed) Palette.Lilac else Palette.TextMuted)
         TitleAndDetail(name, if (installed) command else "Não encontrada neste computador")
-        if (onEdit != null) IconButton(BifrostIcon.PENCIL, "Editar $name", Palette.Lilac, onEdit)
+        if (onEdit != null && (installed || config is EngineConfig.Cli)) IconButton(BifrostIcon.PENCIL, "Editar $name", Palette.Lilac, onEdit)
         if (selected) Icon(BifrostIcon.CHECK, Palette.Mint)
     }
 }

@@ -51,8 +51,13 @@ internal suspend fun <T> Process.exchange(timeout: Duration, block: suspend Coro
 
 private val loginPattern = Regex("""log ?in|not authenticated|unauthorized|\b401\b|invalid api key|oauth""", RegexOption.IGNORE_CASE)
 
+private val modelPattern = Regex("""\bmodel\b.*(not supported|not exist|not have access|not found|not available)""", RegexOption.IGNORE_CASE)
+
 internal fun cliFailure(detail: String): EngineException {
     val summary = detail.lineSequence().map(String::trim).lastOrNull(String::isNotEmpty).orEmpty().take(160)
-    return if (loginPattern.containsMatchIn(detail)) EngineException(EngineFailure.NOT_LOGGED_IN)
-    else EngineException(EngineFailure.FAILED, summary)
+    return when {
+        modelPattern.containsMatchIn(summary) -> EngineException(EngineFailure.MODEL_UNAVAILABLE)
+        loginPattern.containsMatchIn(detail) -> EngineException(EngineFailure.NOT_LOGGED_IN)
+        else -> EngineException(EngineFailure.FAILED, summary)
+    }
 }

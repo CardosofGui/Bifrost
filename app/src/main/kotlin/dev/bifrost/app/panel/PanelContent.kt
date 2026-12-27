@@ -57,6 +57,7 @@ fun PanelContent(state: PanelState, actions: PanelActions) {
             Screen.Agent -> AgentScreen(state, actions)
             Screen.AgentApi -> AgentApiScreen(state, actions)
             is Screen.CliEditor -> CliEditorScreen(screen.editing, actions)
+            is Screen.Model -> ModelScreen(screen.kind, state, actions)
             Screen.Apps -> AppsScreen(state, actions)
             Screen.Preferences -> PreferencesScreen(state, actions)
         }
@@ -170,6 +171,7 @@ private fun agentDetail(state: PanelState): String {
     val config = state.settings.engineConfig
     return when {
         config is EngineConfig.Api -> config.api.endpoint?.origin?.substringAfter("://") ?: "Configuração incompleta"
+        config in state.installedCommands && config is EngineConfig.BuiltIn -> "${modelLabel(config, state.codexModels)}  ·  Instalada"
         config in state.installedCommands -> "CLI local  ·  Instalada"
         else -> "CLI local  ·  Não encontrada"
     }

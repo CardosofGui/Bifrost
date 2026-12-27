@@ -13,6 +13,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class ClaudeEngine(
     private val executable: Path,
+    private val model: String = ClaudeModel.HAIKU.id,
     private val timeout: Duration = 30.seconds,
 ) : TextEngine {
     private var spare: Process? = null
@@ -82,7 +83,7 @@ class ClaudeEngine(
 
     private fun start(): Process = startCli(
         listOf(
-            executable.toString(), "-p", "--model", "haiku",
+            executable.toString(), "-p", "--model", model,
             "--system-prompt", PromptBuilder.SYSTEM,
             "--tools", "", "--strict-mcp-config", "--setting-sources", "",
             "--no-session-persistence", "--disable-slash-commands",

@@ -92,7 +92,7 @@ class UnixCliTest {
         val login = cli("login", """read -r line; echo '{"type":"result","is_error":true,"result":"Please run /login"}'""")
         assertEquals(EngineFailure.NOT_LOGGED_IN, failureOf(ClaudeEngine(login)))
         val slow = cli("slow", "sleep 20")
-        assertEquals(EngineFailure.TIMED_OUT, failureOf(ClaudeEngine(slow, 300.milliseconds)))
+        assertEquals(EngineFailure.TIMED_OUT, failureOf(ClaudeEngine(slow, timeout = 300.milliseconds)))
     }
 
     @Test
@@ -111,6 +111,45 @@ class UnixCliTest {
     fun codexReadsAnswerAndSurvivesNoisyErrors() = runBlocking {
         val executable = cli("codex", "cat > /dev/null; head -c 300000 /dev/zero | tr '\\0' x >&2; echo hola")
         assertEquals("hola\n", oneShot(executable).complete(prompt))
+    }
+
+    @Test
+    fun chosenModelReachesEachCli() = runBlocking {
+        cli("claude", """read -r line; printf '{"type":"result","result":"%s %s"}\n' "${'$'}2" "${'$'}3"""")
+        cli("codex", """cat >/dev/null; printf '%s' "${'$'}*" """)
+        val locator = ExecutableLocator(listOf(directory))
+        val settings = Settings().withModel(EngineKind.CLAUDE, "sonnet").withModel(EngineKind.CODEX, "gpt-x")
+        val answers = settings.builtInClis.map { config -> createEngine(config, locator = locator).use { it.complete(prompt) } }
+        assertContains(answers[0], "--model sonnet")
+        assertContains(answers[1], "--model gpt-x -")
+        assertFalse("--model" in createEngine(EngineConfig.Codex, locator = locator).use { it.complete(prompt) })
+        val unsafe = assertFailsWith<EngineException> { createEngine(EngineConfig.Codex.copy(model = "--yolo"), locator = locator) }
+        assertEquals(EngineFailure.INVALID_CONFIGURATION, unsafe.failure)
+    }
+
+    @Test
+    fun codexListsVisibleModels() = runBlocking {
+        cli("codex", """echo '{"models":[{"slug":"a","display_name":"A","visibility":"list","x":1},{"slug":"b","visibility":"hide"}]}'""")
+        assertEquals(listOf(CliModel("a", "A")), codexModels(ExecutableLocator(listOf(directory))))
+        assertEquals(emptyList(), parseCodexModels("erro"))
+    }
+
+    @Test
+    fun liveModelsAnswerAndUnknownOnesAreExplained() = runBlocking {
+        if (System.getenv("BIFROST_LIVE") != "1") return@runBlocking
+        println("LIVE modelos=${codexModels().map(CliModel::id)}")
+        val valid = ClaudeModel.entries.map { EngineConfig.Claude.copy(model = it.id) } + EngineConfig.Codex.copy(model = codexModels().last().id)
+        val request = TextRequest.Translate("Bom dia, tudo certo para a reunião?", Language.PORTUGUESE, Language.SPANISH)
+        valid.map { config ->
+            launch(kotlinx.coroutines.Dispatchers.IO) {
+                val start = System.nanoTime()
+                val answer = runCatching { createEngine(config).use { TextService(it).run(request) } }
+                println("LIVE ${config.model} ${(System.nanoTime() - start) / 1_000_000}ms $answer")
+            }
+        }.forEach { it.join() }
+        listOf(EngineConfig.Claude, EngineConfig.Codex).forEach {
+            assertEquals(EngineFailure.MODEL_UNAVAILABLE, failureOf(createEngine(it.copy(model = "nao-existe"))))
+        }
     }
 
     @Test

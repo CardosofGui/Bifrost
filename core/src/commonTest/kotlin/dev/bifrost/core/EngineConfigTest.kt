@@ -8,6 +8,20 @@ import kotlin.test.assertTrue
 
 class EngineConfigTest {
     @Test
+    fun eachCliKeepsItsOwnModel() {
+        val settings = Settings().withModel(EngineKind.CLAUDE, "sonnet").withModel(EngineKind.CODEX, "gpt-x")
+        assertEquals(EngineConfig.Claude.copy(model = "sonnet"), settings.engineConfig)
+        assertEquals(EngineConfig.Codex.copy(model = "gpt-x"), settings.copy(engine = EngineKind.CODEX).engineConfig)
+        assertEquals("haiku", Settings().claudeModel)
+    }
+
+    @Test
+    fun modelNamesCannotCarryOptionsOrCommands() {
+        listOf("sonnet", "claude-opus-5-6", "opus[1m]", "openai/gpt-x:latest").forEach { assertEquals(true, isValidModel(it), it) }
+        listOf("", "--tools", "a b", "a&calc", "a\"b", "%PATH%").forEach { assertEquals(false, isValidModel(it), it) }
+    }
+
+    @Test
     fun remoteApisNeedHttps() {
         assertNull(ApiEndpoint.parse("http://api.exemplo.com/v1"))
         assertNull(ApiEndpoint.parse("http://localhost.exemplo.com/v1"))

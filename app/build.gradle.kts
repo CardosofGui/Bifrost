@@ -40,7 +40,7 @@ compose.desktop {
         )
         nativeDistributions {
             packageName = "Bifrost"
-            packageVersion = "1.2.0"
+            packageVersion = "1.3.0"
             modules("java.net.http", "jdk.crypto.ec")
             if (onMac) appResourcesRootDir.set(layout.buildDirectory.dir("native")) else targetFormats(TargetFormat.Exe)
             windows {

@@ -7,8 +7,10 @@ import dev.bifrost.app.platform.LoginItemStatus
 import dev.bifrost.app.platform.PlatformLabels
 import dev.bifrost.core.ApiConfig
 import dev.bifrost.core.AppRef
+import dev.bifrost.core.CliModel
 import dev.bifrost.core.CustomCli
 import dev.bifrost.core.EngineConfig
+import dev.bifrost.core.EngineKind
 import dev.bifrost.core.Settings
 import dev.bifrost.core.TextAction
 import dev.bifrost.core.TranslationRule
@@ -21,12 +23,13 @@ sealed interface Screen {
     data object Agent : Screen
     data object AgentApi : Screen
     data class CliEditor(val editing: CustomCli?) : Screen
+    data class Model(val kind: EngineKind) : Screen
     data object Apps : Screen
     data object Preferences : Screen
 }
 
 val Screen.keepsOpenWithoutFocus: Boolean
-    get() = this is Screen.ActionEditor || this is Screen.CliEditor || this is Screen.Rule || this == Screen.AgentApi
+    get() = this is Screen.ActionEditor || this is Screen.CliEditor || this is Screen.Model || this is Screen.Rule || this == Screen.AgentApi
 
 data class ApiDraft(val baseUrl: String = "", val model: String = "", val key: String = "") {
     val config get() = ApiConfig(baseUrl.trim(), model.trim())
@@ -48,6 +51,7 @@ class PanelState(val labels: PlatformLabels) {
     var apiDraft by mutableStateOf(ApiDraft())
     var hasStoredKey by mutableStateOf(false)
     var models by mutableStateOf<List<String>>(emptyList())
+    var codexModels by mutableStateOf<List<CliModel>>(emptyList())
     var loginItem by mutableStateOf(LoginItemStatus.DISABLED)
     var connection by mutableStateOf<ConnectionTest>(ConnectionTest.Idle)
 }

@@ -22,8 +22,10 @@ import dev.bifrost.app.platform.PlatformLabels
 import dev.bifrost.core.AppRef
 import dev.bifrost.core.AppScope
 import dev.bifrost.core.BuiltInAction
+import dev.bifrost.core.CliModel
 import dev.bifrost.core.CustomCli
 import dev.bifrost.core.EngineConfig
+import dev.bifrost.core.EngineKind
 import dev.bifrost.core.Language
 import dev.bifrost.core.Settings
 import dev.bifrost.core.TextAction
@@ -84,6 +86,7 @@ class ScreenRenderTest {
             "home" to Screen.Home, "rule" to Screen.Rule(settings.rules.first()), "actions" to Screen.Actions,
             "new-action" to Screen.ActionEditor(null), "edit-action" to Screen.ActionEditor(edited), "agent" to Screen.Agent,
             "agent-api" to Screen.AgentApi, "cli-editor" to Screen.CliEditor(ollama),
+            "model-claude" to Screen.Model(EngineKind.CLAUDE), "model-codex" to Screen.Model(EngineKind.CODEX),
             "apps" to Screen.Apps, "preferences" to Screen.Preferences,
         )
         screens.forEach { (name, target) ->
@@ -91,6 +94,7 @@ class ScreenRenderTest {
                 settings = this@ScreenRenderTest.settings
                 screen = target
                 installedCommands = setOf(EngineConfig.Claude, EngineConfig.Codex)
+                codexModels = (1..9).map { CliModel("gpt-$it", "GPT-$it") }
                 apiDraft = ApiDraft("https://api.exemplo.com/v1", "modelo-rapido", "segredo")
                 runningApps = listOf(AppRef("p", "Paseo"), AppRef("a", "Slack"), AppRef("s", "Safari"))
             }

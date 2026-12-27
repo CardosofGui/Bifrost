@@ -74,6 +74,11 @@ Validado pelo Guilherme em Notas, Chrome, Slack e VS Code.
 - As ferramentas e permissões de uma CLI personalizada são responsabilidade do usuário; a tela avisa.
 - Telas com formulário ficam abertas ao trocar de app, para permitir colar a chave.
 
+## Modelo da CLI
+- Claude e Codex guardam cada um o seu modelo. Padrões: Haiku e o padrão do Codex.
+- O Claude oferece os apelidos haiku, sonnet, opus e fable; o Codex, a lista de `codex debug models`. Os dois aceitam outro nome digitado.
+- O nome é validado antes de virar argumento, para não carregar opções nem comandos.
+
 ## Decisões minhas, abertas a correção
 - macOS 14 ou superior.
 - Detecção de idioma pelo NaturalLanguage do macOS, para poupar memória. O Windows terá implementação própria.

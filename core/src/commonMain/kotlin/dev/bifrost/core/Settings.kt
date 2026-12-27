@@ -22,6 +22,8 @@ data class Settings(
     val customClis: List<CustomCli> = emptyList(),
     val selectedCliId: String? = null,
     val api: ApiConfig = ApiConfig(),
+    val claudeModel: String = EngineConfig.Claude.model,
+    val codexModel: String = EngineConfig.Codex.model,
 ) {
     fun isActiveIn(bundleId: String) = enabled && scope.allows(bundleId)
 
@@ -30,11 +32,26 @@ data class Settings(
     val selectedCli: CustomCli?
         get() = customClis.firstOrNull { it.id == selectedCliId }
 
+    private val claude: EngineConfig.BuiltIn
+        get() = EngineConfig.Claude.copy(model = claudeModel)
+
+    private val codex: EngineConfig.BuiltIn
+        get() = EngineConfig.Codex.copy(model = codexModel)
+
+    val builtInClis: List<EngineConfig.BuiltIn>
+        get() = listOf(claude, codex)
+
+    fun withModel(kind: EngineKind, model: String): Settings = when (kind) {
+        EngineKind.CLAUDE -> copy(claudeModel = model)
+        EngineKind.CODEX -> copy(codexModel = model)
+        EngineKind.CUSTOM_CLI, EngineKind.API -> this
+    }
+
     val engineConfig: EngineConfig
         get() = when (engine) {
-            EngineKind.CLAUDE -> EngineConfig.Claude
-            EngineKind.CODEX -> EngineConfig.Codex
-            EngineKind.CUSTOM_CLI -> selectedCli?.let(EngineConfig::Cli) ?: EngineConfig.Claude
+            EngineKind.CLAUDE -> claude
+            EngineKind.CODEX -> codex
+            EngineKind.CUSTOM_CLI -> selectedCli?.let(EngineConfig::Cli) ?: claude
             EngineKind.API -> EngineConfig.Api(api)
         }
 

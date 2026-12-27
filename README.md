@@ -6,7 +6,7 @@
 
 **Selecione um texto em qualquer app. Traduza ou melhore a escrita ali mesmo.**
 
-<a href="../../releases/latest"><img src="docs/images/badges/versao.svg" height="24" alt="Versão 1.2.0"></a>
+<a href="../../releases/latest"><img src="docs/images/badges/versao.svg" height="24" alt="Versão 1.3.0"></a>
 <img src="docs/images/badges/macos.svg" height="24" alt="macOS 14 ou superior">
 <img src="docs/images/badges/windows.svg" height="24" alt="Windows 10 ou superior">
 <img src="docs/images/badges/kotlin.svg" height="24" alt="Kotlin com Compose Desktop">
@@ -32,7 +32,7 @@ O Bifrost fica em segundo plano, na barra do Mac ou na bandeja do Windows. Quand
 - **Suas próprias ações:** crie as suas, edite as padrão e restaure o original quando quiser.
 - **Melhorar e traduzir em sequência:** ajuste o texto e traduza a versão melhorada.
 - **Só onde você quer:** escolha em quais apps ele funciona.
-- **Sua IA:** usa o Claude Code ou o Codex já instalados, outra CLI ou uma API compatível com a da OpenAI.
+- **Sua IA:** usa o Claude Code ou o Codex já instalados, outra CLI ou uma API compatível com a da OpenAI. No Claude e no Codex, você escolhe o modelo.
 
 <div align="center">
 <img src="docs/images/painel.png" width="260" alt="Painel principal">
@@ -57,7 +57,7 @@ Você precisa de um agente de IA: o [Claude Code](https://code.claude.com/docs/e
 
 1. Abra o painel pelo ícone ou pelo atalho: <kbd>⌥</kbd> <kbd>Espaço</kbd> no Mac, <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Espaço</kbd> no Windows.
 2. Em **Onde funciona**, adicione os apps. A lista começa vazia, e fora dela nenhuma sugestão aparece.
-3. Em **Agente de IA**, escolha o agente e use **Testar conexão**.
+3. Em **Agente de IA**, escolha o agente e use **Testar conexão**. O lápis ao lado do Claude ou do Codex troca o modelo.
 4. Selecione um texto em um desses apps e escolha **Traduzir** ou **Melhorar**.
 5. Use **Substituir** para trocar o texto no lugar, ou **Copiar**.
 

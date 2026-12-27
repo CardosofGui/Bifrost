@@ -7,6 +7,7 @@ import dev.bifrost.app.overlay.usableScreenAt
 import dev.bifrost.core.ApiClient
 import dev.bifrost.core.AppRef
 import dev.bifrost.core.EngineConfig
+import dev.bifrost.core.EngineException
 import dev.bifrost.core.EngineKind
 import dev.bifrost.core.ExecutableLocator
 import dev.bifrost.core.Language
@@ -15,6 +16,7 @@ import dev.bifrost.core.SettingsStore
 import dev.bifrost.core.TextEngine
 import dev.bifrost.core.TextRequest
 import dev.bifrost.core.TextService
+import dev.bifrost.core.codexModels
 import dev.bifrost.core.createEngine
 import dev.bifrost.core.parseCommandLine
 import kotlinx.coroutines.CancellationException
@@ -85,10 +87,10 @@ class PanelController(
     override fun openActions() = show(Screen.Actions)
 
     override fun change(transform: (Settings) -> Settings) {
-        val previousEngine = store.settings.value.engineConfig
+        val previous = store.settings.value
         store.update(transform)
         state.settings = store.settings.value
-        if (state.settings.engineConfig != previousEngine) resetConnection()
+        if (state.settings.engineConfig != previous.engineConfig || state.settings.builtInClis != previous.builtInClis) resetConnection()
         refreshInstalled()
         onSettingsChanged()
     }
@@ -96,6 +98,7 @@ class PanelController(
     override fun open(screen: Screen) {
         resetConnection()
         if (screen == Screen.AgentApi) prepareApiDraft()
+        if (screen == Screen.Model(EngineKind.CODEX)) loadCodexModels()
         state.screen = screen
     }
 
@@ -125,6 +128,19 @@ class PanelController(
             val models = ApiClient(endpoint) { key(endpoint.origin) }.models()
             SwingUtilities.invokeLater { if (state.apiDraft.config.endpoint == endpoint) state.models = models }
             if (models.isEmpty()) ConnectionTest.Failed("O servidor não listou modelos") else ConnectionTest.Idle
+        }
+    }
+
+    private fun loadCodexModels() {
+        if (state.codexModels.isNotEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            val models = try {
+                codexModels()
+            } catch (failure: EngineException) {
+                System.err.println(failure.message)
+                emptyList()
+            }
+            SwingUtilities.invokeLater { state.codexModels = models }
         }
     }
 
@@ -231,7 +247,7 @@ class PanelController(
     private fun refreshInstalled() {
         val locator = ExecutableLocator()
         val custom = state.settings.customClis.map(EngineConfig::Cli)
-        state.installedCommands = (listOf(EngineConfig.Claude, EngineConfig.Codex) + custom).filter { config ->
+        state.installedCommands = (state.settings.builtInClis + custom).filter { config ->
             val command = when (config) {
                 is EngineConfig.BuiltIn -> config.command
                 is EngineConfig.Cli -> parseCommandLine(config.cli.commandLine)?.first()

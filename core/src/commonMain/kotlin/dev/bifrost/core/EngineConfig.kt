@@ -9,6 +9,19 @@ enum class EngineKind(val label: String) {
     API("Agente por API"),
 }
 
+data class CliModel(val id: String, val label: String)
+
+enum class ClaudeModel(val id: String, val label: String) {
+    HAIKU("haiku", "Haiku"),
+    SONNET("sonnet", "Sonnet"),
+    OPUS("opus", "Opus"),
+    FABLE("fable", "Fable"),
+}
+
+private val modelPattern = Regex("""[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,99}""")
+
+fun isValidModel(id: String): Boolean = modelPattern.matches(id)
+
 @Serializable
 data class CustomCli(val id: String, val name: String, val commandLine: String)
 
@@ -38,12 +51,12 @@ data class ApiEndpoint(val origin: String, val url: String, val isLocal: Boolean
 }
 
 sealed interface EngineConfig {
-    data class BuiltIn(val command: String, val kind: EngineKind) : EngineConfig
+    data class BuiltIn(val command: String, val kind: EngineKind, val model: String = "") : EngineConfig
     data class Cli(val cli: CustomCli) : EngineConfig
     data class Api(val api: ApiConfig) : EngineConfig
 
     companion object {
-        val Claude = BuiltIn("claude", EngineKind.CLAUDE)
+        val Claude = BuiltIn("claude", EngineKind.CLAUDE, ClaudeModel.HAIKU.id)
         val Codex = BuiltIn("codex", EngineKind.CODEX)
     }
 }

@@ -12,15 +12,17 @@ fun createEngine(
 
 private fun builtInEngine(config: EngineConfig.BuiltIn, locator: ExecutableLocator): TextEngine {
     val executable = locator.find(config.command) ?: throw EngineException(EngineFailure.NOT_INSTALLED, config.kind.label)
+    if (config.model.isNotEmpty() && !isValidModel(config.model)) throw EngineException(EngineFailure.INVALID_CONFIGURATION, config.model)
     if (config.kind == EngineKind.CLAUDE) {
         if (executable.isBatchScript()) throw EngineException(EngineFailure.UNSAFE_SCRIPT, "instale o Claude Code nativo")
-        return ClaudeEngine(executable)
+        return ClaudeEngine(executable, config.model.ifEmpty { ClaudeModel.HAIKU.id })
     }
+    val model = if (config.model.isEmpty()) emptyList() else listOf("--model", config.model)
     return OneShotCliEngine(
         listOf(
             executable.toString(), "exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
-            "--sandbox", "read-only", "-c", "model_reasoning_effort=low", "-",
-        ),
+            "--sandbox", "read-only", "-c", "model_reasoning_effort=low",
+        ) + model + "-",
     )
 }
 
