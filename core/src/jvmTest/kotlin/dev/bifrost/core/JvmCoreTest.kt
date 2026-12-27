@@ -37,6 +37,8 @@ class JvmCoreTest {
         return file
     }
 
+    private fun oneShot(executable: Path) = OneShotCliEngine(listOf(executable.toString()))
+
     private fun failureOf(engine: TextEngine) = runBlocking {
         engine.use { assertFailsWith<EngineException> { it.complete(prompt) }.failure }
     }
@@ -70,7 +72,7 @@ class JvmCoreTest {
         val locator = ExecutableLocator(listOf(directory))
         assertEquals(tool, locator.find("tool"))
         assertNull(locator.find("plain"))
-        assertEquals(EngineFailure.NOT_INSTALLED, assertFailsWith<EngineException> { createEngine(EngineKind.CLAUDE, locator) }.failure)
+        assertEquals(EngineFailure.NOT_INSTALLED, assertFailsWith<EngineException> { createEngine(EngineConfig.Claude, locator = locator) }.failure)
     }
 
     @Test
@@ -118,7 +120,7 @@ class JvmCoreTest {
     @Test
     fun cancellingKillsProcess() = runBlocking {
         val pidFile = directory.resolve("pid")
-        val engine = CodexEngine(cli("codex", "echo $$ > '$pidFile'; sleep 20"))
+        val engine = oneShot(cli("codex", "echo $$ > '$pidFile'; sleep 20"))
         val job = launch { engine.complete(prompt) }
         withTimeout(5.seconds) { while (!pidFile.exists() || pidFile.readText().isBlank()) delay(10) }
         val pid = pidFile.readText().trim().toLong()
@@ -130,13 +132,36 @@ class JvmCoreTest {
     @Test
     fun codexReadsAnswerAndSurvivesNoisyErrors() = runBlocking {
         val executable = cli("codex", "cat > /dev/null; head -c 300000 /dev/zero | tr '\\0' x >&2; echo hola")
-        assertEquals("hola\n", CodexEngine(executable).complete(prompt))
+        assertEquals("hola\n", oneShot(executable).complete(prompt))
     }
 
     @Test
     fun codexClassifiesFailures() {
-        assertEquals(EngineFailure.NOT_LOGGED_IN, failureOf(CodexEngine(cli("a", "cat >/dev/null; echo '401 Unauthorized' >&2; exit 1"))))
-        assertEquals(EngineFailure.FAILED, failureOf(CodexEngine(cli("b", "cat >/dev/null; echo 'boom' >&2; exit 1"))))
+        assertEquals(EngineFailure.NOT_LOGGED_IN, failureOf(oneShot(cli("a", "cat >/dev/null; echo '401 Unauthorized' >&2; exit 1"))))
+        assertEquals(EngineFailure.FAILED, failureOf(oneShot(cli("b", "cat >/dev/null; echo 'boom' >&2; exit 1"))))
+    }
+
+    @Test
+    fun customCliReceivesPromptByInputOrArgument() = runBlocking {
+        val echo = cli("echo-input", "cat")
+        assertEquals("system\n\n${prompt.user}", oneShot(echo).complete(prompt))
+        val argument = cli("echo-argument", """printf '%s' "${'$'}2" """)
+        val engine = createEngine(EngineConfig.Cli(CustomCli("1", "Teste", "$argument --ask {prompt}")))
+        assertEquals("system\n\n${prompt.user}", engine.complete(prompt))
+    }
+
+    @Test
+    fun customCliOutputIsCleaned() = runBlocking {
+        val executable = cli("noisy", """cat >/dev/null; printf '<think>hmm</think>\033[1mhola\033[0m'""")
+        assertEquals("hola", oneShot(executable).complete(prompt))
+    }
+
+    @Test
+    fun brokenCustomCliIsReported() {
+        val broken = assertFailsWith<EngineException> { createEngine(EngineConfig.Cli(CustomCli("1", "x", "'aberto"))) }
+        assertEquals(EngineFailure.INVALID_CONFIGURATION, broken.failure)
+        val missing = assertFailsWith<EngineException> { createEngine(EngineConfig.Cli(CustomCli("1", "x", "nao-existe-mesmo"))) }
+        assertEquals(EngineFailure.NOT_INSTALLED, missing.failure)
     }
 
     @Test
@@ -150,9 +175,10 @@ class JvmCoreTest {
             TextRequest.Improve("oi vc pode ve isso pra mim hj? preciso urgente", BuiltInAction.PROFESSIONAL.original()),
             TextRequest.Improve("nois vai na reuniao amanha as 10h", BuiltInAction.GRAMMAR.original()),
         )
-        EngineKind.entries.map { kind ->
+        listOf(EngineConfig.Claude, EngineConfig.Codex).map { config ->
+            val kind = config.kind
             launch {
-                createEngine(kind).use { engine ->
+                createEngine(config).use { engine ->
                     engine.warmUp()
                     val service = TextService(engine)
                     for (request in requests) {

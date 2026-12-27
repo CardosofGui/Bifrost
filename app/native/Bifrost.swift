@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import NaturalLanguage
+import Security
 import ServiceManagement
 
 private let minimumLanguageConfidence = 0.8
@@ -320,6 +321,40 @@ public func registerShortcut(_ callback: @escaping @convention(c) (Int32) -> Voi
             UInt32(kVK_Space), UInt32(optionKey), identifier, GetEventDispatcherTarget(), 0, &reference)
         if status != noErr { NSLog("Bifrost: atalho indisponível (%d)", status) }
     }
+}
+
+private func secretQuery(_ account: UnsafePointer<CChar>) -> [CFString: Any] {
+    [
+        kSecClass: kSecClassGenericPassword,
+        kSecAttrService: "dev.bifrost.app.api-key",
+        kSecAttrAccount: String(cString: account),
+    ]
+}
+
+@_cdecl("bf_read_secret")
+public func readSecret(_ account: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+    var query = secretQuery(account)
+    query[kSecReturnData] = true
+    query[kSecMatchLimit] = kSecMatchLimitOne
+    var result: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+          let data = result as? Data, let secret = String(data: data, encoding: .utf8) else { return nil }
+    return strdup(secret)
+}
+
+@_cdecl("bf_save_secret")
+public func saveSecret(_ account: UnsafePointer<CChar>, _ secret: UnsafePointer<CChar>) -> Bool {
+    let query = secretQuery(account)
+    let data = Data(String(cString: secret).utf8)
+    let status = SecItemUpdate(query as CFDictionary, [kSecValueData: data] as CFDictionary)
+    if status == errSecSuccess { return true }
+    guard status == errSecItemNotFound else { return false }
+    return SecItemAdd(query.merging([kSecValueData: data]) { $1 } as CFDictionary, nil) == errSecSuccess
+}
+
+@_cdecl("bf_delete_secret")
+public func deleteSecret(_ account: UnsafePointer<CChar>) {
+    SecItemDelete(secretQuery(account) as CFDictionary)
 }
 
 @_cdecl("bf_prepare_app")

@@ -45,6 +45,9 @@ internal interface BifrostLibrary : Library {
     fun bf_login_item_status(): Int
     fun bf_set_login_item(enabled: Byte): Byte
     fun bf_register_shortcut(callback: WatchCallback)
+    fun bf_read_secret(account: String): Pointer?
+    fun bf_save_secret(account: String, secret: String): Byte
+    fun bf_delete_secret(account: String)
     fun bf_prepare_app(pid: Int)
     fun bf_detect_language(text: String, supported: String, preferred: String): Pointer?
     fun bf_read_selection(pid: Int, allowCopy: Byte): Pointer?
@@ -83,6 +86,12 @@ object MacPlatform {
         shortcutCallback = callback
         library.bf_register_shortcut(callback)
     }
+
+    fun apiKey(origin: String): String? = library.bf_read_secret(origin).consume()
+
+    fun saveApiKey(origin: String, key: String): Boolean = library.bf_save_secret(origin, key) != 0.toByte()
+
+    fun deleteApiKey(origin: String) = library.bf_delete_secret(origin)
 
     fun prepare(app: ActiveApp) = library.bf_prepare_app(app.pid)
 

@@ -1,19 +1,25 @@
 package dev.bifrost.app.panel
 
 import androidx.compose.ui.awt.ComposeWindow
-import dev.bifrost.app.EngineHolder
 import dev.bifrost.app.MacPlatform
 import dev.bifrost.app.PanelNavigator
 import dev.bifrost.app.overlay.usableScreenAt
+import dev.bifrost.core.ApiClient
 import dev.bifrost.core.AppRef
+import dev.bifrost.core.EngineConfig
 import dev.bifrost.core.EngineKind
 import dev.bifrost.core.ExecutableLocator
 import dev.bifrost.core.Language
 import dev.bifrost.core.Settings
 import dev.bifrost.core.SettingsStore
+import dev.bifrost.core.TextEngine
 import dev.bifrost.core.TextRequest
+import dev.bifrost.core.TextService
+import dev.bifrost.core.createEngine
+import dev.bifrost.core.parseCommandLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.awt.MouseInfo
@@ -29,7 +35,6 @@ private const val SCREEN_MARGIN = 8
 class PanelController(
     private val scope: CoroutineScope,
     private val store: SettingsStore,
-    private val engines: EngineHolder,
     private val onSettingsChanged: () -> Unit,
     private val onQuit: () -> Unit,
 ) : PanelActions, PanelNavigator {
@@ -48,7 +53,9 @@ class PanelController(
         setContent { PanelContent(this@PanelController.state, this@PanelController) }
         addWindowFocusListener(object : WindowFocusListener {
             override fun windowGainedFocus(event: WindowEvent) = Unit
-            override fun windowLostFocus(event: WindowEvent) = close()
+            override fun windowLostFocus(event: WindowEvent) {
+                if (!this@PanelController.state.screen.keepsOpenWithoutFocus) close()
+            }
         })
     }
 
@@ -69,30 +76,98 @@ class PanelController(
     override fun openActions() = show(Screen.Actions)
 
     override fun change(transform: (Settings) -> Settings) {
-        val previousEngine = store.settings.value.engine
+        val previousEngine = store.settings.value.engineConfig
         store.update(transform)
         state.settings = store.settings.value
-        if (state.settings.engine != previousEngine) resetConnection()
+        if (state.settings.engineConfig != previousEngine) resetConnection()
+        refreshInstalled()
         onSettingsChanged()
     }
 
     override fun open(screen: Screen) {
+        resetConnection()
+        if (screen == Screen.AgentApi) prepareApiDraft()
         state.screen = screen
     }
 
-    override fun testConnection() {
+    override fun testConnection(config: EngineConfig) = runTest { createEngine(config, MacPlatform::apiKey) }
+
+    override fun editApi(draft: ApiDraft) {
+        val sameServer = draft.config.endpoint?.origin == state.apiDraft.config.endpoint?.origin
+        state.apiDraft = draft
+        if (!sameServer) {
+            state.models = emptyList()
+            refreshStoredKey()
+        }
+        resetConnection()
+    }
+
+    override fun testApi() {
+        val config = EngineConfig.Api(state.apiDraft.config)
+        val key = draftKey()
+        runTest { createEngine(config, key) }
+    }
+
+    override fun loadModels() {
+        val endpoint = state.apiDraft.config.endpoint ?: return
+        val key = draftKey()
         state.connection = ConnectionTest.Running
-        val engine = store.settings.value.engine
-        connectionJob = scope.launch {
+        launchConnection {
+            val models = ApiClient(endpoint) { key(endpoint.origin) }.models()
+            SwingUtilities.invokeLater { if (state.apiDraft.config.endpoint == endpoint) state.models = models }
+            if (models.isEmpty()) ConnectionTest.Failed("O servidor não listou modelos") else ConnectionTest.Idle
+        }
+    }
+
+    override fun connectApi() {
+        val draft = state.apiDraft
+        val endpoint = draft.config.endpoint?.takeIf { draft.config.isComplete } ?: return
+        if (draft.key.isNotBlank() && !MacPlatform.saveApiKey(endpoint.origin, draft.key.trim())) {
+            state.connection = ConnectionTest.Failed("Não foi possível guardar a chave no Keychain")
+            return
+        }
+        state.apiDraft = draft.copy(key = "")
+        change { it.copy(engine = EngineKind.API, api = draft.config) }
+        open(Screen.Home)
+    }
+
+    override fun forgetApiKey() {
+        state.apiDraft.config.endpoint?.let { MacPlatform.deleteApiKey(it.origin) }
+        refreshStoredKey()
+    }
+
+    private fun draftKey(): (String) -> String? {
+        val typed = state.apiDraft.key.trim()
+        return if (typed.isEmpty()) MacPlatform::apiKey else { _ -> typed }
+    }
+
+    private fun refreshStoredKey() {
+        val origin = state.apiDraft.config.endpoint?.origin
+        state.hasStoredKey = origin != null && MacPlatform.apiKey(origin) != null
+    }
+
+    private fun runTest(create: () -> TextEngine) {
+        state.connection = ConnectionTest.Running
+        launchConnection {
+            create().use { engine ->
+                val request = TextRequest.Translate("Bom dia", Language.PORTUGUESE, Language.SPANISH)
+                ConnectionTest.Succeeded(measureTime { TextService(engine).run(request) }.inWholeMilliseconds)
+            }
+        }
+    }
+
+    private fun launchConnection(attempt: suspend () -> ConnectionTest) {
+        connectionJob?.cancel()
+        connectionJob = scope.launch(Dispatchers.IO) {
             val outcome = try {
-                val elapsed = measureTime { engines.run(engine, TextRequest.Translate("Bom dia", Language.PORTUGUESE, Language.SPANISH)) }
-                ConnectionTest.Succeeded(elapsed.inWholeMilliseconds)
+                attempt()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
                 ConnectionTest.Failed(failure.message ?: "Falha na conexão")
             }
-            SwingUtilities.invokeLater { if (store.settings.value.engine == engine) state.connection = outcome }
+            val job = coroutineContext[Job]
+            SwingUtilities.invokeLater { if (connectionJob == job) state.connection = outcome }
         }
     }
 
@@ -114,8 +189,15 @@ class PanelController(
 
     override fun quit() = onQuit()
 
+    private fun prepareApiDraft() {
+        val saved = store.settings.value.api
+        if (state.apiDraft == ApiDraft()) state.apiDraft = ApiDraft(saved.baseUrl, saved.model)
+        refreshStoredKey()
+    }
+
     private fun resetConnection() {
         connectionJob?.cancel()
+        connectionJob = null
         state.connection = ConnectionTest.Idle
     }
 
@@ -134,8 +216,20 @@ class PanelController(
     private fun refreshEnvironment() {
         state.loginItem = MacPlatform.loginItemStatus()
         state.runningApps = MacPlatform.runningApps().map { it.ref }.sortedBy { it.name.lowercase() }
+        refreshInstalled()
+    }
+
+    private fun refreshInstalled() {
         val locator = ExecutableLocator()
-        state.installedEngines = EngineKind.entries.filter { locator.find(it.command) != null }.toSet()
+        val custom = state.settings.customClis.map(EngineConfig::Cli)
+        state.installedCommands = (listOf(EngineConfig.Claude, EngineConfig.Codex) + custom).filter { config ->
+            val command = when (config) {
+                is EngineConfig.BuiltIn -> config.command
+                is EngineConfig.Cli -> parseCommandLine(config.cli.commandLine)?.first()
+                is EngineConfig.Api -> null
+            }
+            command != null && locator.find(command) != null
+        }.toSet()
     }
 
     private fun panelLocation(): Point {

@@ -96,7 +96,7 @@ class SelectionController(
         if (app.pid != context.selection.pid || !isAllowed(app)) return
         state = OverlayState.Offer(context)
         overlay.showAt(context.selection)
-        engines.warmUp(store.settings.value.engine)
+        engines.warmUp(store.settings.value.engineConfig)
     }
 
     override fun goBack(context: OfferContext) = moveTo(context.previous ?: OverlayState.Offer(context))
@@ -127,7 +127,7 @@ class SelectionController(
             is Operation.Translate -> TextRequest.Translate(text, context.source, operation.target)
             is Operation.Improve -> TextRequest.Improve(text, operation.action)
         }
-        OverlayState.Result(context, operation, engines.run(store.settings.value.engine, request))
+        OverlayState.Result(context, operation, engines.run(store.settings.value.engineConfig, request))
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (failure: Exception) {

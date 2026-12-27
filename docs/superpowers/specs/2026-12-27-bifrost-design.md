@@ -67,6 +67,13 @@ Validado pelo Guilherme em Notas, Chrome, Slack e VS Code.
 - Início automático usa SMAppService e exige o app em Aplicativos.
 - `build-dmg.sh` gera o instalador em `dist/`. Falta Developer ID e notarização para outros Macs.
 
+## Agente por API e outras CLIs
+- API no formato `chat/completions`, com HTTPS obrigatório fora do próprio computador e sem seguir redirecionamentos.
+- Chave no Keychain, separada por servidor. Nunca em `settings.json`.
+- CLI personalizada recebe o texto pela entrada ou no lugar de `{prompt}`, sem passar por um shell.
+- As ferramentas e permissões de uma CLI personalizada são responsabilidade do usuário; a tela avisa.
+- Telas com formulário ficam abertas ao trocar de app, para permitir colar a chave.
+
 ## Decisões minhas, abertas a correção
 - macOS 14 ou superior.
 - Detecção de idioma pelo NaturalLanguage do macOS, para poupar memória. O Windows terá implementação própria.

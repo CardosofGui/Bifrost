@@ -35,7 +35,8 @@ compose.desktop {
         )
         nativeDistributions {
             packageName = "Bifrost"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
+            modules("java.net.http", "jdk.crypto.ec")
             appResourcesRootDir.set(layout.buildDirectory.dir("native"))
             macOS {
                 bundleID = "dev.bifrost.app"

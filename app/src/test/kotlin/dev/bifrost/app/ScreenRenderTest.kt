@@ -10,6 +10,7 @@ import dev.bifrost.app.overlay.OverlayActions
 import dev.bifrost.app.overlay.OverlayContent
 import dev.bifrost.app.overlay.OverlayState
 import dev.bifrost.app.overlay.toTranslationContext
+import dev.bifrost.app.panel.ApiDraft
 import dev.bifrost.app.panel.PANEL_HEIGHT
 import dev.bifrost.app.panel.PANEL_WIDTH
 import dev.bifrost.app.panel.PanelActions
@@ -19,7 +20,8 @@ import dev.bifrost.app.panel.Screen
 import dev.bifrost.core.AppRef
 import dev.bifrost.core.AppScope
 import dev.bifrost.core.BuiltInAction
-import dev.bifrost.core.EngineKind
+import dev.bifrost.core.CustomCli
+import dev.bifrost.core.EngineConfig
 import dev.bifrost.core.Language
 import dev.bifrost.core.Settings
 import dev.bifrost.core.TextAction
@@ -30,7 +32,9 @@ import kotlin.test.assertTrue
 class ScreenRenderTest {
     private val output = File("build/screens").apply { mkdirs() }
     private val custom = TextAction("topics", "Resumir em tópicos", "Destaca até três pontos.")
+    private val ollama = CustomCli("o", "Ollama", "ollama run llama3.2")
     private val settings = Settings(
+        customClis = listOf(ollama),
         actions = BuiltInAction.entries.map(BuiltInAction::original) + custom,
         scope = AppScope(allowed = listOf(AppRef("a", "Slack"), AppRef("b", "Notas"), AppRef("c", "Google Chrome"), AppRef("d", "Visual Studio Code"))),
     )
@@ -77,13 +81,15 @@ class ScreenRenderTest {
         val screens = mapOf(
             "home" to Screen.Home, "rule" to Screen.Rule(settings.rules.first()), "actions" to Screen.Actions,
             "new-action" to Screen.ActionEditor(null), "edit-action" to Screen.ActionEditor(edited), "agent" to Screen.Agent,
+            "agent-api" to Screen.AgentApi, "cli-editor" to Screen.CliEditor(ollama),
             "apps" to Screen.Apps, "preferences" to Screen.Preferences,
         )
         screens.forEach { (name, target) ->
             val state = PanelState().apply {
                 settings = this@ScreenRenderTest.settings
                 screen = target
-                installedEngines = EngineKind.entries.toSet()
+                installedCommands = setOf(EngineConfig.Claude, EngineConfig.Codex)
+                apiDraft = ApiDraft("https://api.exemplo.com/v1", "modelo-rapido", "segredo")
                 runningApps = listOf(AppRef("p", "Paseo"), AppRef("a", "Slack"), AppRef("s", "Safari"))
             }
             render("panel-$name", PANEL_WIDTH, PANEL_HEIGHT) { PanelContent(state, NoPanelActions) }
@@ -107,7 +113,12 @@ internal object NoOverlayActions : OverlayActions {
 private object NoPanelActions : PanelActions {
     override fun change(transform: (Settings) -> Settings) = Unit
     override fun open(screen: Screen) = Unit
-    override fun testConnection() = Unit
+    override fun testConnection(config: EngineConfig) = Unit
+    override fun editApi(draft: ApiDraft) = Unit
+    override fun testApi() = Unit
+    override fun loadModels() = Unit
+    override fun connectApi() = Unit
+    override fun forgetApiKey() = Unit
     override fun setLoginItem(enabled: Boolean) = Unit
     override fun close() = Unit
     override fun quit() = Unit

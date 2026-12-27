@@ -27,7 +27,7 @@ class RealWindowTest {
         val directory = Files.createTempDirectory("bifrost-window")
         val store = SettingsStore(directory.resolve("settings.json"))
         lateinit var panel: PanelController
-        onUi { panel = PanelController(CoroutineScope(Dispatchers.Default), store, EngineHolder(CoroutineScope(Dispatchers.Default)), {}, {}) }
+        onUi { panel = PanelController(CoroutineScope(Dispatchers.Default), store, {}, {}) }
         val before = Window.getWindows().filter { it.isVisible }.toSet()
         onUi { panel.toggle(400) }
         Thread.sleep(1_500)
@@ -53,5 +53,19 @@ class RealWindowTest {
         assertFalse(overlay.window.isFocused)
         assertEquals(300, overlay.window.x)
         onUi(overlay::hide)
+    }
+
+    @Test
+    fun keychainStoresUpdatesAndDeletes() {
+        if (!enabled) return
+        val account = "https://bifrost-test.invalid"
+        try {
+            assertTrue(MacPlatform.saveApiKey(account, "primeira"))
+            assertTrue(MacPlatform.saveApiKey(account, "segunda-ç"))
+            assertEquals("segunda-ç", MacPlatform.apiKey(account))
+        } finally {
+            MacPlatform.deleteApiKey(account)
+        }
+        assertEquals(null, MacPlatform.apiKey(account))
     }
 }

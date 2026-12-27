@@ -1,6 +1,6 @@
 package dev.bifrost.app
 
-import dev.bifrost.core.EngineKind
+import dev.bifrost.core.EngineConfig
 import dev.bifrost.core.EnginePrompt
 import dev.bifrost.core.Language
 import dev.bifrost.core.TextEngine
@@ -30,7 +30,7 @@ class EngineHolderTest {
     fun coolsDownOnlyWhenIdle() = runBlocking {
         val engine = SlowEngine()
         val holder = EngineHolder(CoroutineScope(Dispatchers.Default), 150.milliseconds) { engine }
-        holder.run(EngineKind.CLAUDE, TextRequest.Translate("Oi", Language.PORTUGUESE, Language.SPANISH))
+        holder.run(EngineConfig.Claude, TextRequest.Translate("Oi", Language.PORTUGUESE, Language.SPANISH))
         assertEquals(0, engine.coolDowns.get())
         delay(400)
         assertEquals(1, engine.coolDowns.get())

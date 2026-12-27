@@ -24,7 +24,7 @@ fun main() {
         overlay = OverlayWindow()
         overlay.window.setContent { OverlayContent(OverlayState.Offer(context), NoOverlayActions, overlay::fit) }
         overlay.preload()
-        panel = PanelController(CoroutineScope(Dispatchers.Default), store, EngineHolder(CoroutineScope(Dispatchers.Default)), {}, {})
+        panel = PanelController(CoroutineScope(Dispatchers.Default), store, {}, {})
     }
     repeat(3) {
         SwingUtilities.invokeAndWait { overlay.showAt(selection) }

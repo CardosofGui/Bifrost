@@ -16,7 +16,7 @@ private class BifrostApp {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = SettingsStore(settingsFile())
     private val engines = EngineHolder(scope)
-    private val panel = PanelController(scope, store, engines, ::applySettings) { exitProcess(0) }
+    private val panel = PanelController(scope, store, ::applySettings) { exitProcess(0) }
     private val controller = SelectionController(scope, store, engines, panel) { app ->
         panel.showActiveApp(app?.takeIf { it.pid.toLong() != ProcessHandle.current().pid() }?.ref)
     }
@@ -26,12 +26,12 @@ private class BifrostApp {
         installTray(panel::toggle)
         MacPlatform.onShortcut { SwingUtilities.invokeLater { panel.toggle() } }
         controller.start()
-        engines.warmUp(store.settings.value.engine)
+        engines.warmUp(store.settings.value.engineConfig)
     }
 
     private fun applySettings() {
         controller.refreshActiveApp()
-        engines.warmUp(store.settings.value.engine)
+        engines.warmUp(store.settings.value.engineConfig)
     }
 }
 

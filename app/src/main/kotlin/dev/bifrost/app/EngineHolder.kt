@@ -1,7 +1,7 @@
 package dev.bifrost.app
 
+import dev.bifrost.core.EngineConfig
 import dev.bifrost.core.EngineException
-import dev.bifrost.core.EngineKind
 import dev.bifrost.core.TextEngine
 import dev.bifrost.core.TextRequest
 import dev.bifrost.core.TextService
@@ -17,13 +17,13 @@ import kotlin.time.Duration.Companion.minutes
 class EngineHolder(
     private val scope: CoroutineScope,
     private val idleLimit: Duration = 10.minutes,
-    private val create: (EngineKind) -> TextEngine = { createEngine(it) },
+    private val create: (EngineConfig) -> TextEngine = { createEngine(it, MacPlatform::apiKey) },
 ) : AutoCloseable {
-    private var kind: EngineKind? = null
+    private var config: EngineConfig? = null
     private var engine: TextEngine? = null
     private var idleTimer: Job? = null
 
-    fun warmUp(wanted: EngineKind) {
+    fun warmUp(wanted: EngineConfig) {
         scope.launch(Dispatchers.IO) {
             try {
                 engine(wanted).warmUp()
@@ -34,7 +34,7 @@ class EngineHolder(
         }
     }
 
-    suspend fun run(wanted: EngineKind, request: TextRequest): String = try {
+    suspend fun run(wanted: EngineConfig, request: TextRequest): String = try {
         cancelIdleTimer()
         TextService(engine(wanted)).run(request)
     } finally {
@@ -46,17 +46,17 @@ class EngineHolder(
         idleTimer?.cancel()
         engine?.close()
         engine = null
-        kind = null
+        config = null
     }
 
     @Synchronized
-    private fun engine(wanted: EngineKind): TextEngine {
+    private fun engine(wanted: EngineConfig): TextEngine {
         val current = engine
-        if (current != null && kind == wanted) return current
+        if (current != null && config == wanted) return current
         current?.close()
         return create(wanted).also {
             engine = it
-            kind = wanted
+            config = wanted
         }
     }
 

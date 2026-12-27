@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -152,7 +154,14 @@ fun ColumnScope.FormButtons(saveLabel: String, canSave: Boolean, onCancel: () ->
 }
 
 @Composable
-fun TextInput(value: String, placeholder: String, icon: BifrostIcon? = null, multiline: Boolean = false, onChange: (String) -> Unit) {
+fun TextInput(
+    value: String,
+    placeholder: String,
+    icon: BifrostIcon? = null,
+    multiline: Boolean = false,
+    secret: Boolean = false,
+    onChange: (String) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().then(if (multiline) Modifier.height(117.dp) else Modifier.height(49.dp))
             .background(Palette.Card, RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = if (multiline) 14.dp else 0.dp),
@@ -167,6 +176,7 @@ fun TextInput(value: String, placeholder: String, icon: BifrostIcon? = null, mul
             onChange,
             Modifier.weight(1f),
             singleLine = !multiline,
+            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             textStyle = textStyle(if (multiline) 14 else 15, lineHeight = if (multiline) 23.sp else 20.sp),
             cursorBrush = SolidColor(Palette.Lilac),
             decorationBox = { field ->
@@ -176,6 +186,21 @@ fun TextInput(value: String, placeholder: String, icon: BifrostIcon? = null, mul
                 }
             },
         )
+    }
+}
+
+@Composable
+fun <T> SegmentedControl(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Card).padding(4.dp)) {
+        options.forEach { (value, label) ->
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(8.dp))
+                    .background(if (value == selected) Palette.Segment else Palette.Card).clickable { onSelect(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Label(label, 14, FontWeight.SemiBold, if (value == selected) Palette.Text else Palette.TextMuted)
+            }
+        }
     }
 }
 

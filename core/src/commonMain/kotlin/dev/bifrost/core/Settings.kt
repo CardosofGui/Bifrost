@@ -11,11 +11,6 @@ data class TranslationRule(val source: Language, val target: Language) {
     fun reversed() = TranslationRule(target, source)
 }
 
-enum class EngineKind(val label: String, val command: String) {
-    CLAUDE("Claude Code", "claude"),
-    CODEX("Codex CLI", "codex"),
-}
-
 @Serializable
 data class Settings(
     val enabled: Boolean = true,
@@ -24,10 +19,43 @@ data class Settings(
     val scope: AppScope = AppScope(),
     val engine: EngineKind = EngineKind.CLAUDE,
     val readByCopying: Boolean = true,
+    val customClis: List<CustomCli> = emptyList(),
+    val selectedCliId: String? = null,
+    val api: ApiConfig = ApiConfig(),
 ) {
     fun isActiveIn(bundleId: String) = enabled && scope.allows(bundleId)
 
     fun targetFor(source: Language): Language? = rules.firstOrNull { it.source == source }?.target
+
+    val selectedCli: CustomCli?
+        get() = customClis.firstOrNull { it.id == selectedCliId }
+
+    val engineConfig: EngineConfig
+        get() = when (engine) {
+            EngineKind.CLAUDE -> EngineConfig.Claude
+            EngineKind.CODEX -> EngineConfig.Codex
+            EngineKind.CUSTOM_CLI -> selectedCli?.let(EngineConfig::Cli) ?: EngineConfig.Claude
+            EngineKind.API -> EngineConfig.Api(api)
+        }
+
+    val engineLabel: String
+        get() = when (val config = engineConfig) {
+            is EngineConfig.BuiltIn -> config.kind.label
+            is EngineConfig.Cli -> config.cli.name
+            is EngineConfig.Api -> config.api.model
+        }
+
+    fun withCli(cli: CustomCli): Settings {
+        val exists = customClis.any { it.id == cli.id }
+        return copy(customClis = if (exists) customClis.map { if (it.id == cli.id) cli else it } else customClis + cli)
+    }
+
+    fun usingCli(id: String) = copy(engine = EngineKind.CUSTOM_CLI, selectedCliId = id)
+
+    fun withoutCli(id: String): Settings {
+        val remaining = copy(customClis = customClis.filterNot { it.id == id })
+        return if (engine == EngineKind.CUSTOM_CLI && selectedCliId == id) remaining.copy(engine = EngineKind.CLAUDE, selectedCliId = null) else remaining
+    }
 
     val visibleActions: List<TextAction>
         get() = actions.filter { it.visible }

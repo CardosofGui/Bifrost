@@ -6,8 +6,11 @@ import kotlin.io.path.isExecutable
 import kotlin.io.path.isRegularFile
 
 class ExecutableLocator(private val directories: List<Path> = defaultDirectories()) {
-    fun find(command: String): Path? =
-        directories.map { it.resolve(command) }.firstOrNull { it.isRegularFile() && it.isExecutable() }
+    fun find(command: String): Path? {
+        val expanded = command.replaceFirst(Regex("^~(?=/)"), System.getProperty("user.home"))
+        val candidates = if ('/' in expanded) listOf(Path(expanded)) else directories.map { it.resolve(expanded) }
+        return candidates.firstOrNull { it.isAbsolute && it.isRegularFile() && it.isExecutable() }
+    }
 
     private companion object {
         fun defaultDirectories(): List<Path> {

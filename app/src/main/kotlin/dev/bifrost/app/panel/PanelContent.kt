@@ -36,6 +36,8 @@ import dev.bifrost.app.ui.SectionLabel
 import dev.bifrost.app.ui.TitleAndDetail
 import dev.bifrost.app.ui.Toggle
 import dev.bifrost.core.AppScope
+import dev.bifrost.core.EngineConfig
+import dev.bifrost.core.EngineKind
 import dev.bifrost.core.ScopeMode
 import dev.bifrost.core.Settings
 import dev.bifrost.core.TranslationRule
@@ -53,6 +55,8 @@ fun PanelContent(state: PanelState, actions: PanelActions) {
             Screen.Actions -> ActionsScreen(state.settings, actions)
             is Screen.ActionEditor -> ActionEditorScreen(screen.editing, actions)
             Screen.Agent -> AgentScreen(state, actions)
+            Screen.AgentApi -> AgentApiScreen(state, actions)
+            is Screen.CliEditor -> CliEditorScreen(screen.editing, actions)
             Screen.Apps -> AppsScreen(state, actions)
             Screen.Preferences -> PreferencesScreen(state, actions)
         }
@@ -87,7 +91,9 @@ private fun HomeScreen(state: PanelState, actions: PanelActions) {
             RulesSection(settings.rules, actions)
             HomeSection("Onde funciona", BifrostIcon.APPS, scopeTitle(settings.scope), scopeDetail(settings.scope)) { actions.open(Screen.Apps) }
             HomeSection("Ações de texto", BifrostIcon.SPARKLES, "Melhorar escrita", actionsDetail(settings)) { actions.open(Screen.Actions) }
-            HomeSection("Agente de IA", BifrostIcon.TERMINAL, settings.engine.label, agentDetail(state)) { actions.open(Screen.Agent) }
+            HomeSection("Agente de IA", BifrostIcon.TERMINAL, settings.engineLabel, agentDetail(state)) {
+                actions.open(if (settings.engine == EngineKind.API) Screen.AgentApi else Screen.Agent)
+            }
         }
         Label("⌥ Espaço   para abrir o Bifrost", 12, color = Palette.TextMuted, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
     }
@@ -160,5 +166,11 @@ fun scopeDetail(scope: AppScope): String {
 private fun actionsDetail(settings: Settings) =
     settings.visibleActions.joinToString(", ") { it.name }.ifEmpty { "Nenhuma ação no menu" }
 
-private fun agentDetail(state: PanelState) =
-    if (state.settings.engine in state.installedEngines) "CLI local  ·  Instalada" else "CLI local  ·  Não encontrada"
+private fun agentDetail(state: PanelState): String {
+    val config = state.settings.engineConfig
+    return when {
+        config is EngineConfig.Api -> config.api.endpoint?.origin?.substringAfter("://") ?: "Configuração incompleta"
+        config in state.installedCommands -> "CLI local  ·  Instalada"
+        else -> "CLI local  ·  Não encontrada"
+    }
+}
