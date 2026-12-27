@@ -9,11 +9,6 @@ import dev.bifrost.app.platform.windows.ClipboardSnapshot
 import dev.bifrost.app.platform.windows.WindowsClipboard
 import dev.bifrost.app.platform.windows.WindowsPlatform
 import dev.bifrost.core.isWindows
-import com.sun.jna.Pointer
-import com.sun.jna.ptr.PointerByReference
-import dev.bifrost.app.platform.windows.ComObject
-import dev.bifrost.app.platform.windows.guidMemory
-import dev.bifrost.app.platform.windows.ole32
 import java.awt.Rectangle
 import java.awt.event.KeyEvent
 import java.io.File
@@ -63,7 +58,7 @@ class WindowsFlowTest {
         events.clear()
         press(KeyEvent.VK_CONTROL, KeyEvent.VK_A)
         assertTrue(WatchEvent.SELECTION_MAY_HAVE_CHANGED in events, "$events")
-        val selection = assertNotNull(read(), describeFocus())
+        val selection = assertNotNull(read())
         assertEquals(DRAFT, selection.text)
         assertTrue(selection.editable)
         area.assertNear(selection)
@@ -153,18 +148,5 @@ class WindowsFlowTest {
             assertTrue(WindowsPlatform.setLoginItem(false))
         }
         assertEquals(LoginItemStatus.DISABLED, WindowsPlatform.loginItemStatus())
-    }
-
-    private fun describeFocus(): String {
-        ole32.CoInitializeEx(null, 0)
-        val result = PointerByReference()
-        ole32.CoCreateInstance(guidMemory("{FF48DBA4-60EF-4201-AA87-54103EEF594E}"), null, 1, guidMemory("{30CBE57D-D9D0-452A-AB13-7AC5AC4825EE}"), result)
-        val focused = ComObject(result.value).child(8) ?: return "sem foco"
-        val identifier = guidMemory("{32EBA289-3583-42C9-9C59-3B6D9A1E9B6A}")
-        val pattern = focused.child(14, 10014L, Pointer.nativeValue(identifier))
-        val ranges = pattern?.child(5)
-        val first = ranges?.child(4, 0L)
-        return "pid=${focused.intResult(20)} tipo=${focused.intResult(21)} classe=${focused.text(30)} senha=${focused.intResult(35)} " +
-            "padrão=${pattern != null} seleções=${ranges?.intResult(3)} tamanho=${first?.text(12, 100L)?.length} total=${pattern?.child(7)?.text(12, 100L)?.length}"
     }
 }

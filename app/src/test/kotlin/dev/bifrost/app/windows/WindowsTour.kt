@@ -66,7 +66,7 @@ fun main(args: Array<String>) {
             desktop.screenshot("tour-3-resultado")
             println("TOUR resultado=${desktop.windowsOf(pids())} ativo=${WindowsPlatform.activeApp()?.bundleId}")
             val result = desktop.windowsOf(pids()).first()
-            desktop.click(result.x + 75, result.y + result.height - 38)
+            desktop.click(result.x + result.width - 75, result.y + result.height - 38)
             Thread.sleep(1_500)
             desktop.screenshot("tour-3b-substituido")
             desktop.click(area.x + 150, area.y + 190)

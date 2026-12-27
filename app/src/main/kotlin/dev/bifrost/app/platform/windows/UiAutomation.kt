@@ -81,7 +81,7 @@ internal class UiAutomation {
         if (isPassword(element)) return FocusReport(secure = true)
         return FocusReport(
             editable = isEditable(element),
-            selection = selectionAround(root, element, pid),
+            selection = selectionAround(root, element, pid) ?: classicSelection(element),
             isReady = element.intResult(CONTROL_TYPE) !in containerControls,
         )
     }
@@ -122,6 +122,12 @@ internal class UiAutomation {
         }
     }
 
+    private fun classicSelection(element: ComObject): SelectedText? {
+        if (element.text(CLASS_NAME) != "Edit") return null
+        val window = element.pointerResult(NATIVE_WINDOW) ?: return null
+        return selectedTextOf(window)?.let { SelectedText(it.normalized().take(MAX_TEXT), null, isEditable(element)) }
+    }
+
     private fun belongsTo(element: ComObject, pid: Int): Boolean {
         val owner = element.intResult(PROCESS_ID) ?: return false
         return owner == pid || WindowsApps.isEmbeddedBrowserOf(owner, pid)
@@ -157,7 +163,9 @@ internal class UiAutomation {
         const val PATTERN_AS = 14
         const val PROCESS_ID = 20
         const val CONTROL_TYPE = 21
+        const val CLASS_NAME = 30
         const val IS_PASSWORD = 35
+        const val NATIVE_WINDOW = 36
         const val GET_SELECTION = 5
         const val RANGE_COUNT = 3
         const val RANGE_AT = 4

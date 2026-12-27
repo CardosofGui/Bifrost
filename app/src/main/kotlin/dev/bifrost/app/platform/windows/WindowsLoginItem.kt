@@ -25,6 +25,7 @@ internal object WindowsLoginItem {
 
     private fun enable(): Boolean {
         val executable = ProcessHandle.current().info().command().orElse(null) ?: return false
+        Advapi32Util.registryCreateKey(HKEY_CURRENT_USER, RUN)
         Advapi32Util.registrySetStringValue(HKEY_CURRENT_USER, RUN, NAME, "\"$executable\"")
         return true
     }

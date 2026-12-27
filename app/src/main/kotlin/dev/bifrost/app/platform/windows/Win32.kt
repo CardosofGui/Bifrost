@@ -25,6 +25,9 @@ internal interface User32 : StdCallLibrary {
     fun WindowFromPoint(point: Long): Pointer?
     fun GetCursorPos(point: IntArray): Boolean
     fun GetAsyncKeyState(key: Int): Short
+    fun SendMessageTimeoutW(
+        window: Pointer, message: Int, first: Pointer?, second: Pointer?, flags: Int, timeout: Int, result: PointerByReference,
+    ): Pointer?
     fun GetSystemMetrics(index: Int): Int
     fun GetDoubleClickTime(): Int
     fun SendInput(count: Int, inputs: Pointer, size: Int): Int
