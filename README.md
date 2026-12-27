@@ -6,10 +6,10 @@
 
 **Selecione um texto em qualquer app. Traduza ou melhore a escrita ali mesmo.**
 
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.0-BEAEFF)](../../releases/latest)
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-252436?logo=apple&logoColor=white)
-![Windows 10+](https://img.shields.io/badge/Windows-10%2B-252436)
-![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20Desktop-79E9CD?logo=kotlin&logoColor=white)
+<a href="../../releases/latest"><img src="docs/images/badges/versao.svg" height="24" alt="Versão 1.2.0"></a>
+<img src="docs/images/badges/macos.svg" height="24" alt="macOS 14 ou superior">
+<img src="docs/images/badges/windows.svg" height="24" alt="Windows 10 ou superior">
+<img src="docs/images/badges/kotlin.svg" height="24" alt="Kotlin com Compose Desktop">
 
 [Baixar](../../releases/latest) · [Como usar](#como-usar) · [Privacidade](#privacidade) · [Desenvolver](#desenvolver)
 
