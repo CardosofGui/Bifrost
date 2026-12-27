@@ -1,0 +1,39 @@
+package dev.bifrost.app.overlay
+
+import dev.bifrost.app.Selection
+import dev.bifrost.core.Language
+import dev.bifrost.core.TextAction
+
+data class OfferContext(val selection: Selection, val source: Language, val target: Language)
+
+sealed interface Operation {
+    data class Translate(val target: Language) : Operation
+    data class Improve(val action: TextAction) : Operation
+}
+
+sealed interface OverlayState {
+    data object Hidden : OverlayState
+
+    sealed interface Visible : OverlayState {
+        val context: OfferContext
+    }
+
+    data class Offer(override val context: OfferContext) : Visible
+    data class ChooseLanguage(override val context: OfferContext) : Visible
+    data class ChooseAction(override val context: OfferContext, val actions: List<TextAction>) : Visible
+    data class Working(override val context: OfferContext, val operation: Operation) : Visible
+    data class Result(override val context: OfferContext, val operation: Operation, val text: String) : Visible
+    data class Failure(override val context: OfferContext, val operation: Operation, val message: String) : Visible
+}
+
+interface OverlayActions {
+    fun showOffer(context: OfferContext)
+    fun chooseLanguage(context: OfferContext)
+    fun chooseAction(context: OfferContext)
+    fun run(context: OfferContext, operation: Operation)
+    fun replace(result: OverlayState.Result)
+    fun copy(result: OverlayState.Result)
+    fun createAction()
+    fun manageActions()
+    fun close()
+}

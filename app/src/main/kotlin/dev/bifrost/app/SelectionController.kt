@@ -3,6 +3,12 @@ package dev.bifrost.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.bifrost.app.overlay.OfferContext
+import dev.bifrost.app.overlay.Operation
+import dev.bifrost.app.overlay.OverlayActions
+import dev.bifrost.app.overlay.OverlayContent
+import dev.bifrost.app.overlay.OverlayState
+import dev.bifrost.app.overlay.OverlayWindow
 import dev.bifrost.core.SettingsStore
 import dev.bifrost.core.TextRequest
 import kotlinx.coroutines.CancellationException
@@ -15,25 +21,30 @@ import javax.swing.SwingUtilities
 
 private val READ_DELAYS = listOf(150L, 250L, 500L)
 
+interface PanelNavigator {
+    fun openNewAction()
+    fun openActions()
+}
+
 class SelectionController(
     private val scope: CoroutineScope,
     private val store: SettingsStore,
     private val engines: EngineHolder,
+    private val navigator: PanelNavigator,
     private val onActiveAppChanged: (ActiveApp?) -> Unit,
-) {
-    private val window = createOverlayWindow()
+) : OverlayActions {
+    private val overlay = OverlayWindow()
     private var pendingRead: Job? = null
     private var pendingWork: Job? = null
     private var state by mutableStateOf<OverlayState>(OverlayState.Hidden)
 
     init {
-        window.setContent { OverlayContent(state, ::translate, ::replace, ::copy, ::hide) }
+        overlay.window.setContent { OverlayContent(state, this@SelectionController, overlay::fit) }
     }
 
     fun start() {
-        window.setLocation(-10_000, -10_000)
-        window.isVisible = true
-        SwingUtilities.invokeLater(::hide)
+        overlay.preload()
+        SwingUtilities.invokeLater(::close)
         scope.launch {
             while (!MacPlatform.isTrusted()) delay(1_000)
             MacPlatform.watch { event -> SwingUtilities.invokeLater { handle(event) } }
@@ -43,8 +54,8 @@ class SelectionController(
 
     fun refreshActiveApp() {
         val app = MacPlatform.activeApp()
-        val owner = state.owner
-        if (owner != null && owner != app?.pid) hide()
+        val owner = (state as? OverlayState.Visible)?.context?.selection?.pid
+        if (owner != null && owner != app?.pid) close()
         if (app != null && isAllowed(app)) MacPlatform.prepare(app) else dismiss()
         onActiveAppChanged(app)
     }
@@ -53,6 +64,7 @@ class SelectionController(
         WatchEvent.SELECTION_MAY_HAVE_CHANGED -> scheduleRead()
         WatchEvent.USER_INTERACTED -> dismiss()
         WatchEvent.ACTIVE_APP_CHANGED -> refreshActiveApp()
+        WatchEvent.SHORTCUT_PRESSED -> Unit
     }
 
     private fun isAllowed(app: ActiveApp) = store.settings.value.isActiveIn(app.bundleId)
@@ -72,57 +84,80 @@ class SelectionController(
         }
     }
 
-    private fun offerFor(selection: Selection): OverlayState.Offer? {
+    private fun offerFor(selection: Selection): OfferContext? {
         val settings = store.settings.value
         val language = MacPlatform.detectLanguage(selection.text, settings.rules.map { it.source }) ?: return null
-        return settings.targetFor(language)?.let { OverlayState.Offer(selection, it) }
+        return settings.targetFor(language)?.let { OfferContext(selection, language, it) }
     }
 
-    private fun show(offer: OverlayState.Offer) {
+    private fun show(context: OfferContext) {
         val app = MacPlatform.activeApp() ?: return
-        if (app.pid != offer.selection.pid || !isAllowed(app)) return
-        val selection = offer.selection
-        window.setLocation(selection.x.toInt(), (selection.y + selection.height + 8).toInt())
-        state = offer
-        window.isVisible = true
+        if (app.pid != context.selection.pid || !isAllowed(app)) return
+        state = OverlayState.Offer(context)
+        overlay.showAt(context.selection)
     }
 
-    private fun translate(offer: OverlayState.Offer) {
-        val working = OverlayState.Working(offer.selection)
-        state = working
+    override fun showOffer(context: OfferContext) = moveTo(OverlayState.Offer(context))
+
+    override fun chooseLanguage(context: OfferContext) = moveTo(OverlayState.ChooseLanguage(context))
+
+    override fun chooseAction(context: OfferContext) =
+        moveTo(OverlayState.ChooseAction(context, store.settings.value.visibleActions))
+
+    override fun run(context: OfferContext, operation: Operation) {
+        val working = OverlayState.Working(context, operation)
+        moveTo(working)
         pendingWork = scope.launch {
-            val next = resultOf(offer)
+            val next = resultOf(context, operation)
             SwingUtilities.invokeLater { if (state === working) state = next }
         }
     }
 
-    private suspend fun resultOf(offer: OverlayState.Offer): OverlayState = try {
-        val request = TextRequest.Translate(offer.selection.text, offer.target)
-        OverlayState.Result(offer.selection, engines.run(store.settings.value.engine, request))
+    private suspend fun resultOf(context: OfferContext, operation: Operation): OverlayState = try {
+        val text = context.selection.text
+        val request = when (operation) {
+            is Operation.Translate -> TextRequest.Translate(text, operation.target)
+            is Operation.Improve -> TextRequest.Improve(text, operation.action)
+        }
+        OverlayState.Result(context, operation, engines.run(store.settings.value.engine, request))
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (failure: Exception) {
-        OverlayState.Failure(offer.selection, failure.message ?: "Não foi possível traduzir")
+        OverlayState.Failure(context, operation, failure.message ?: "Não foi possível concluir")
     }
 
-    private fun replace(result: OverlayState.Result) {
-        hide()
-        scope.launch { MacPlatform.replace(result.selection, result.text) }
+    override fun replace(result: OverlayState.Result) {
+        close()
+        scope.launch { MacPlatform.replace(result.context.selection, result.text) }
     }
 
-    private fun copy(result: OverlayState.Result) {
-        hide()
+    override fun copy(result: OverlayState.Result) {
+        close()
         MacPlatform.copy(result.text)
+    }
+
+    override fun createAction() {
+        close()
+        navigator.openNewAction()
+    }
+
+    override fun manageActions() {
+        close()
+        navigator.openActions()
+    }
+
+    override fun close() {
+        overlay.hide()
+        moveTo(OverlayState.Hidden)
+    }
+
+    private fun moveTo(next: OverlayState) {
+        pendingWork?.cancel()
+        state = next
     }
 
     private fun dismiss() {
         pendingRead?.cancel()
-        hide()
-    }
-
-    private fun hide() {
-        pendingWork?.cancel()
-        window.isVisible = false
-        state = OverlayState.Hidden
+        close()
     }
 }

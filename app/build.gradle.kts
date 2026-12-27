@@ -8,6 +8,7 @@ plugins {
 dependencies {
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
+    implementation("org.jetbrains.compose.components:components-resources:1.13.0")
     implementation("net.java.dev.jna:jna:5.19.1")
     testImplementation(kotlin("test"))
 }

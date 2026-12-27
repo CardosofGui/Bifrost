@@ -1,5 +1,6 @@
 package dev.bifrost.app
 
+import dev.bifrost.app.panel.PanelController
 import dev.bifrost.core.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,12 +17,15 @@ private class BifrostApp {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = SettingsStore(settingsFile())
     private val engines = EngineHolder()
-    private val tray = BifrostTray(store, ::applySettings) { exitProcess(0) }
-    private val controller = SelectionController(scope, store, engines) { tray.showActiveApp(it?.ref) }
+    private val panel = PanelController(scope, store, engines, ::applySettings) { exitProcess(0) }
+    private val controller = SelectionController(scope, store, engines, panel) { app ->
+        panel.showActiveApp(app?.takeIf { it.pid.toLong() != ProcessHandle.current().pid() }?.ref)
+    }
 
     fun start() {
         Runtime.getRuntime().addShutdownHook(Thread(engines::close))
-        tray.install()
+        installTray(panel::toggle)
+        MacPlatform.onShortcut { SwingUtilities.invokeLater { panel.toggle() } }
         controller.start()
         warmUp()
     }

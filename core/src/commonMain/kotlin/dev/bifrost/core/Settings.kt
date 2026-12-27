@@ -29,6 +29,9 @@ data class Settings(
 
     fun targetFor(source: Language): Language? = rules.firstOrNull { it.source == source }?.target
 
+    val visibleActions: List<TextAction>
+        get() = actions.filter { it.visible }
+
     fun withRule(rule: TranslationRule, includeReverse: Boolean = false): Settings {
         val added = if (includeReverse) listOf(rule, rule.reversed()) else listOf(rule)
         val replaced = added.map { it.source }.toSet()

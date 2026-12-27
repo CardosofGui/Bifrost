@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import NaturalLanguage
 
 private let minimumLanguageConfidence = 0.8
@@ -9,12 +10,14 @@ private let syntheticEventMark: Int64 = 0x42464F53
 private let selectionKeys: Set<UInt16> = [115, 116, 119, 121, 123, 124, 125, 126]
 private let selectAllKey: UInt16 = 0
 private var observers: [Any] = []
+private var shortcutHandler: (() -> Void)?
 private var mouseDownLocation = NSPoint.zero
 
 private enum WatchEvent: Int32 {
     case selectionMayHaveChanged = 0
     case userInteracted = 1
     case activeAppChanged = 2
+    case shortcutPressed = 3
 }
 
 private struct ActiveApp: Encodable {
@@ -259,6 +262,37 @@ public func isTrusted(_ prompt: Bool) -> Bool {
 public func activeApp() -> UnsafeMutablePointer<CChar>? {
     guard let app = NSWorkspace.shared.frontmostApplication, let bundleId = app.bundleIdentifier else { return nil }
     return encoded(ActiveApp(pid: app.processIdentifier, bundleId: bundleId, name: app.localizedName ?? bundleId))
+}
+
+@_cdecl("bf_running_apps")
+public func runningApps() -> UnsafeMutablePointer<CChar>? {
+    let apps = NSWorkspace.shared.runningApplications.compactMap { app -> ActiveApp? in
+        guard app.activationPolicy == .regular, let bundleId = app.bundleIdentifier else { return nil }
+        return ActiveApp(pid: app.processIdentifier, bundleId: bundleId, name: app.localizedName ?? bundleId)
+    }
+    return encoded(apps)
+}
+
+@_cdecl("bf_activate")
+public func activate() {
+    DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
+}
+
+@_cdecl("bf_register_shortcut")
+public func registerShortcut(_ callback: @escaping @convention(c) (Int32) -> Void) {
+    DispatchQueue.main.async {
+        shortcutHandler = { callback(WatchEvent.shortcutPressed.rawValue) }
+        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetEventDispatcherTarget(), { _, _, _ in
+            shortcutHandler?()
+            return noErr
+        }, 1, &type, nil, nil)
+        var reference: EventHotKeyRef?
+        let identifier = EventHotKeyID(signature: OSType(0x42464F53), id: 1)
+        let status = RegisterEventHotKey(
+            UInt32(kVK_Space), UInt32(optionKey), identifier, GetEventDispatcherTarget(), 0, &reference)
+        if status != noErr { NSLog("Bifrost: atalho indisponível (%d)", status) }
+    }
 }
 
 @_cdecl("bf_prepare_app")

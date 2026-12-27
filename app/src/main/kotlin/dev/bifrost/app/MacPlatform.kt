@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-enum class WatchEvent { SELECTION_MAY_HAVE_CHANGED, USER_INTERACTED, ACTIVE_APP_CHANGED }
+enum class WatchEvent { SELECTION_MAY_HAVE_CHANGED, USER_INTERACTED, ACTIVE_APP_CHANGED, SHORTCUT_PRESSED }
 
 enum class ReplaceMethod { FAILED, DIRECT, PASTE }
 
@@ -37,6 +37,9 @@ internal fun interface WatchCallback : Callback {
 internal interface BifrostLibrary : Library {
     fun bf_is_trusted(prompt: Byte): Byte
     fun bf_active_app(): Pointer?
+    fun bf_running_apps(): Pointer?
+    fun bf_activate()
+    fun bf_register_shortcut(callback: WatchCallback)
     fun bf_prepare_app(pid: Int)
     fun bf_detect_language(text: String, supported: String, preferred: String): Pointer?
     fun bf_read_selection(pid: Int, allowCopy: Byte): Pointer?
@@ -53,10 +56,22 @@ object MacPlatform {
         mapOf(Library.OPTION_STRING_ENCODING to "UTF-8"),
     )
     private var activeCallback: WatchCallback? = null
+    private var shortcutCallback: WatchCallback? = null
 
     fun isTrusted(prompt: Boolean = false) = library.bf_is_trusted(prompt.toNative()) != 0.toByte()
 
     fun activeApp(): ActiveApp? = library.bf_active_app().consume()?.let { Json.decodeFromString<ActiveApp>(it) }
+
+    fun runningApps(): List<ActiveApp> =
+        library.bf_running_apps().consume()?.let { Json.decodeFromString<List<ActiveApp>>(it) }.orEmpty()
+
+    fun activate() = library.bf_activate()
+
+    fun onShortcut(action: () -> Unit) {
+        val callback = WatchCallback { action() }
+        shortcutCallback = callback
+        library.bf_register_shortcut(callback)
+    }
 
     fun prepare(app: ActiveApp) = library.bf_prepare_app(app.pid)
 
