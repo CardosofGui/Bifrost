@@ -5,6 +5,7 @@ enum class EngineFailure(val message: String) {
     NOT_LOGGED_IN("Faça login na CLI pelo Terminal"),
     TIMED_OUT("A CLI demorou demais para responder"),
     EMPTY_RESPONSE("A CLI não devolveu texto"),
+    NOT_TRANSLATED("O agente devolveu o texto sem traduzir. Tente de novo"),
     TEXT_TOO_LONG("O texto selecionado é longo demais"),
     FAILED("A CLI encontrou um erro"),
 }

@@ -7,18 +7,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-private class FakeEngine(private val answer: String) : TextEngine {
+private class FakeEngine(private vararg val answers: String) : TextEngine {
     val prompts = mutableListOf<EnginePrompt>()
     override fun warmUp() = Unit
     override fun close() = Unit
     override suspend fun complete(prompt: EnginePrompt): String {
         prompts += prompt
-        return answer
+        return answers[minOf(prompts.size, answers.size) - 1]
     }
 }
 
 class TextServiceTest {
-    private fun translate(text: String) = TextRequest.Translate(text, Language.SPANISH)
+    private fun translate(text: String) = TextRequest.Translate(text, Language.PORTUGUESE, Language.SPANISH)
 
     @Test
     fun keepsWhitespaceAroundSelection() = runTest {
@@ -47,8 +47,30 @@ class TextServiceTest {
     }
 
     @Test
+    fun repeatedSourceIsRetriedOnce() = runTest {
+        val engine = FakeEngine("Na verdade não, os pixels não se adaptam.", "En realidad no, los píxeles no se adaptan")
+        val result = TextService(engine).run(translate("na verdade não, os pixels não se adaptam"))
+        assertEquals("En realidad no, los píxeles no se adaptan", result)
+        assertContains(engine.prompts.last().user, "wrongly repeated")
+    }
+
+    @Test
+    fun untranslatedSentenceIsNeverShownAsResult() = runTest {
+        val failure = assertFailsWith<EngineException> { TextService(FakeEngine("Bom dia pessoal")).run(translate("bom dia pessoal")) }
+        assertEquals(EngineFailure.NOT_TRANSLATED, failure.failure)
+        assertEquals("Slack", TextService(FakeEngine("Slack")).run(translate("Slack")))
+    }
+
+    @Test
+    fun improvementMayKeepTheSameText() = runTest {
+        val engine = FakeEngine("Tudo certo por aqui")
+        TextService(engine).run(TextRequest.Improve("Tudo certo por aqui", BuiltInAction.GRAMMAR.original()))
+        assertEquals(1, engine.prompts.size)
+    }
+
+    @Test
     fun taskComesFromTargetOrAction() {
-        assertContains(PromptBuilder.build(translate("Oi")).user, "into Spanish")
+        assertContains(PromptBuilder.build(translate("Oi")).user, "must be written in Spanish, not in Brazilian Portuguese")
         val action = BuiltInAction.GRAMMAR.original()
         assertContains(PromptBuilder.build(TextRequest.Improve("Oi", action)).user, action.instructions)
     }

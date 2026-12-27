@@ -3,7 +3,7 @@ package dev.bifrost.core
 sealed interface TextRequest {
     val text: String
 
-    data class Translate(override val text: String, val target: Language) : TextRequest
+    data class Translate(override val text: String, val source: Language, val target: Language) : TextRequest
     data class Improve(override val text: String, val action: TextAction) : TextRequest
 }
 
@@ -17,13 +17,23 @@ object PromptBuilder {
         Preserve meaning, line breaks, markdown, URLs, code and proper names.
     """.trimIndent()
 
-    fun build(request: TextRequest): EnginePrompt {
+    fun build(request: TextRequest, isRetry: Boolean = false): EnginePrompt {
         val tag = delimiterFor(request.text)
-        return EnginePrompt(SYSTEM, "<task>\n${taskFor(request)}\n</task>\n<$tag>\n${request.text}\n</$tag>\nOutput the resulting text now.")
+        val closing = listOfNotNull(RETRY_NOTE.takeIf { isRetry }, closingFor(request)).joinToString("\n")
+        return EnginePrompt(SYSTEM, "<task>\n${taskFor(request)}\n</task>\n<$tag>\n${request.text}\n</$tag>\n$closing")
+    }
+
+    private const val RETRY_NOTE = "A previous attempt wrongly repeated the source text without translating it."
+
+    private fun closingFor(request: TextRequest) = when (request) {
+        is TextRequest.Improve -> "Output the resulting text now."
+        is TextRequest.Translate -> with(request) {
+            "Output the ${target.promptName} translation now. Every sentence must be written in ${target.promptName}, not in ${source.promptName}."
+        }
     }
 
     private fun taskFor(request: TextRequest) = when (request) {
-        is TextRequest.Translate -> "Translate the source text into ${request.target.promptName}, keeping its tone."
+        is TextRequest.Translate -> "Translate the source text from ${request.source.promptName} into ${request.target.promptName}, keeping its tone."
         is TextRequest.Improve -> request.action.instructions
     }
 
@@ -38,10 +48,25 @@ class TextService(private val engine: TextEngine) {
         val body = request.text.trim()
         if (body.isEmpty()) return request.text
         if (body.length > MAX_LENGTH) throw EngineException(EngineFailure.TEXT_TOO_LONG)
-        val result = engine.complete(PromptBuilder.build(request.withText(body))).trim()
-        if (result.isEmpty()) throw EngineException(EngineFailure.EMPTY_RESPONSE)
+        val result = transform(request.withText(body))
         return request.text.takeWhile(Char::isWhitespace) + result + request.text.takeLastWhile(Char::isWhitespace)
     }
+
+    private suspend fun transform(request: TextRequest): String {
+        val first = complete(PromptBuilder.build(request))
+        if (request !is TextRequest.Translate || !repeats(request.text, first)) return first
+        val second = complete(PromptBuilder.build(request, isRetry = true))
+        val isSentence = request.text.split(Regex("\\s+")).size >= MIN_SENTENCE_WORDS
+        if (isSentence && repeats(request.text, second)) throw EngineException(EngineFailure.NOT_TRANSLATED)
+        return second
+    }
+
+    private suspend fun complete(prompt: EnginePrompt): String =
+        engine.complete(prompt).trim().ifEmpty { throw EngineException(EngineFailure.EMPTY_RESPONSE) }
+
+    private fun repeats(source: String, result: String) = source.lettersOnly() == result.lettersOnly()
+
+    private fun String.lettersOnly() = lowercase().filter(Char::isLetterOrDigit)
 
     private fun TextRequest.withText(text: String) = when (this) {
         is TextRequest.Translate -> copy(text = text)
@@ -50,5 +75,6 @@ class TextService(private val engine: TextEngine) {
 
     companion object {
         const val MAX_LENGTH = 20_000
+        private const val MIN_SENTENCE_WORDS = 3
     }
 }

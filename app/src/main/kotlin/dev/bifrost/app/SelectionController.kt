@@ -116,7 +116,7 @@ class SelectionController(
     private suspend fun resultOf(context: OfferContext, operation: Operation): OverlayState = try {
         val text = context.selection.text
         val request = when (operation) {
-            is Operation.Translate -> TextRequest.Translate(text, operation.target)
+            is Operation.Translate -> TextRequest.Translate(text, context.source, operation.target)
             is Operation.Improve -> TextRequest.Improve(text, operation.action)
         }
         OverlayState.Result(context, operation, engines.run(store.settings.value.engine, request))

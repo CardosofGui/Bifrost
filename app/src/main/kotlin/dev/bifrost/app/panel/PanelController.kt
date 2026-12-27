@@ -83,7 +83,7 @@ class PanelController(
         val engine = store.settings.value.engine
         connectionJob = scope.launch {
             val outcome = try {
-                val elapsed = measureTime { engines.run(engine, TextRequest.Translate("Bom dia", Language.SPANISH)) }
+                val elapsed = measureTime { engines.run(engine, TextRequest.Translate("Bom dia", Language.PORTUGUESE, Language.SPANISH)) }
                 ConnectionTest.Succeeded(elapsed.inWholeMilliseconds)
             } catch (cancellation: CancellationException) {
                 throw cancellation
