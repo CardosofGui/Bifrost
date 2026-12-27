@@ -1,17 +1,96 @@
+<div align="center">
+
+<img src="docs/images/icon.png" width="128" alt="Ícone do Bifrost">
+
 # Bifrost
 
-Traduz e melhora o texto selecionado em qualquer app, usando a CLI de IA instalada no computador.
+**Selecione um texto em qualquer app. Traduza ou melhore a escrita ali mesmo.**
+
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.0-BEAEFF)](../../releases/latest)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-252436?logo=apple&logoColor=white)
+![Windows 10+](https://img.shields.io/badge/Windows-10%2B-252436)
+![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20Desktop-79E9CD?logo=kotlin&logoColor=white)
+
+[Baixar](../../releases/latest) · [Como usar](#como-usar) · [Privacidade](#privacidade) · [Desenvolver](#desenvolver)
+
+<br>
+
+<img src="docs/images/sugestao.png" width="414" alt="Sugestão com os botões Traduzir para espanhol e Melhorar">
+
+<br><br>
+
+<img src="docs/images/traducao.png" width="448" alt="Tradução pronta, com os botões Copiar e Substituir">
+
+</div>
+
+## O que ele faz
+
+O Bifrost fica em segundo plano, na barra do Mac ou na bandeja do Windows. Quando você seleciona um texto, ele aparece ao lado com a ação certa, sem tirar você do app em que está.
+
+- **Tradução por regras:** português vira espanhol, espanhol vira português, ou o par que você definir entre 16 idiomas.
+- **Melhoria de escrita:** mais profissional, mais claro, mais curto ou com a gramática corrigida.
+- **Suas próprias ações:** crie as suas, edite as padrão e restaure o original quando quiser.
+- **Melhorar e traduzir em sequência:** ajuste o texto e traduza a versão melhorada.
+- **Só onde você quer:** escolha em quais apps ele funciona.
+- **Sua IA:** usa o Claude Code ou o Codex já instalados, outra CLI ou uma API compatível com a da OpenAI.
+
+<div align="center">
+<img src="docs/images/painel.png" width="260" alt="Painel principal">
+<img src="docs/images/acoes.png" width="260" alt="Ações de texto">
+<img src="docs/images/apps.png" width="260" alt="Escolha dos apps em que o Bifrost funciona">
+</div>
 
 ## Instalar
-Baixe a versão mais recente em **Releases**.
-- **Mac (Apple Silicon, macOS 14+)**: `.dmg`. Arraste para Aplicativos e autorize em Ajustes > Privacidade e Segurança > Acessibilidade.
-- **Windows (x64, 10 1809+)**: `.exe`. O instalador não é assinado; no aviso do SmartScreen, use Mais informações > Executar assim mesmo.
 
-O Claude Code (instalação nativa) ou o Codex CLI precisa estar instalado e com login feito.
+Você precisa de um agente de IA: o [Claude Code](https://code.claude.com/docs/en/setup) ou o Codex CLI com login feito, outra CLI ou uma chave de API.
+
+| Sistema | Arquivo | Depois de baixar |
+|---|---|---|
+| **Mac** com Apple Silicon, macOS 14+ | [`.dmg`](../../releases/latest) | Arraste para Aplicativos e autorize em **Ajustes > Privacidade e Segurança > Acessibilidade** |
+| **Windows** x64, 10 (1809) ou superior | [`.exe`](../../releases/latest) | Execute o instalador. No aviso do SmartScreen, use **Mais informações > Executar assim mesmo** |
+
+> [!NOTE]
+> Os instaladores ainda não têm certificado de distribuição. Em outros Macs, o macOS pode bloquear a primeira abertura.
+> No Windows, o Claude Code precisa ser a instalação nativa (`claude.exe`).
+
+## Como usar
+
+1. Abra o painel pelo ícone ou pelo atalho: <kbd>⌥</kbd> <kbd>Espaço</kbd> no Mac, <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Espaço</kbd> no Windows.
+2. Em **Onde funciona**, adicione os apps. A lista começa vazia, e fora dela nenhuma sugestão aparece.
+3. Em **Agente de IA**, escolha o agente e use **Testar conexão**.
+4. Selecione um texto em um desses apps e escolha **Traduzir** ou **Melhorar**.
+5. Use **Substituir** para trocar o texto no lugar, ou **Copiar**.
+
+## Privacidade
+
+- O texto só vai para a IA depois do seu clique. O idioma é detectado no próprio computador.
+- Fora dos apps permitidos, a seleção não é lida. Campos de senha são ignorados.
+- Os textos não são guardados pelo Bifrost. A chave de API fica no Keychain ou no Gerenciador de Credenciais.
+- O agente escolhido pode enviar o texto ao provedor dele, conforme as regras desse serviço.
+
+> [!IMPORTANT]
+> Em apps como o Slack, o Bifrost lê mensagens copiando a seleção e depois restaura a área de transferência. Gerenciadores de área de transferência e o histórico do Windows (<kbd>Win</kbd> <kbd>V</kbd>) podem guardar esses trechos. Para evitar, desligue **Ler mensagens copiando** em Preferências.
 
 ## Desenvolver
-- Testes: `./gradlew :core:jvmTest :app:test`
-- Mac: `./build-dmg.sh`
-- Windows: `gradlew.bat :app:packageExe`, ou o workflow `windows`
 
-Design e planos em `docs/superpowers`.
+Requer JDK 17. No Mac, também o Xcode Command Line Tools.
+
+```bash
+./gradlew :core:jvmTest :app:test   # testes
+./build-dmg.sh                      # Mac: gera dist/Bifrost-<versão>.dmg
+gradlew.bat :app:packageExe         # Windows: gera o instalador
+```
+
+O `build-dmg.sh` assina com um certificado Apple Development do seu Keychain. O instalador do Windows também é gerado e testado a cada envio para a `main`, pelo workflow [`windows`](.github/workflows/windows.yml).
+
+| Pasta | Conteúdo |
+|---|---|
+| [`core`](core) | Regras, ações, prompts, configurações e agentes de IA |
+| [`app`](app) | Telas em Compose Desktop e integração com cada sistema |
+| [`app/native`](app/native) | Integração com o macOS, em Swift |
+| [`app/.../platform/windows`](app/src/main/kotlin/dev/bifrost/app/platform/windows) | Integração com o Windows, via JNA |
+| [`docs`](docs) | Design, planos e telas |
+
+## Créditos
+
+Fonte [Inter Tight](https://github.com/rsms/inter) (SIL OFL) e ícones [Lucide](https://lucide.dev) (ISC).
