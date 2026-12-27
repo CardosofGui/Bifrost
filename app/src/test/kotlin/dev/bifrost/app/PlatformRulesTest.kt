@@ -67,7 +67,9 @@ class PlatformRulesTest {
 
     @Test
     fun ambiguousShortTextPrefersRuleLanguages() {
-        assertEquals(Language.PORTUGUESE, choose(listOf(Language.DUTCH, Language.PORTUGUESE), "Show, blz", rules))
+        assertEquals(Language.PORTUGUESE, choose(listOf(Language.ENGLISH), "Show, blz", rules))
+        assertEquals(Language.PORTUGUESE, choose(listOf(Language.SPANISH), "Que horas é a reunião?", rules))
+        assertEquals(Language.SPANISH, choose(listOf(Language.PORTUGUESE), "Hasta mañana", rules))
         assertEquals(Language.ENGLISH, choose(listOf(Language.ENGLISH), "Thanks", rules))
         assertEquals(Language.ENGLISH, choose(listOf(Language.ENGLISH, Language.SPANISH), "a".repeat(80), rules))
         assertNull(choose(emptyList(), "?", rules))

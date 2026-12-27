@@ -83,7 +83,7 @@ internal class WindowsClipboard(private val owner: () -> Pointer?) {
     }
 
     private fun isDerived(format: Int, all: List<Int>) = when (format) {
-        DEVICE_INDEPENDENT_BITMAP -> BITMAP_V5 in all
+        DEVICE_INDEPENDENT_BITMAP, BITMAP_V5 -> format != all.first { it == DEVICE_INDEPENDENT_BITMAP || it == BITMAP_V5 }
         BITMAP, PALETTE -> DEVICE_INDEPENDENT_BITMAP in all || BITMAP_V5 in all
         else -> format >= FIRST_REGISTERED && nameOf(format) in oleBookkeeping
     }

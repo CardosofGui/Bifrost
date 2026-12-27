@@ -61,8 +61,21 @@ internal object WindowsLanguageDetector {
         Language.fromCode(tag) ?: Language.entries.firstOrNull { it.code.substringBefore('-') == tag.substringBefore('-') }
 }
 
+private val portugueseWords = setOf(
+    "blz", "vc", "vcs", "tb", "tbm", "obg", "vlw", "flw", "hj", "né", "tá", "cê", "valeu", "beleza", "fechou", "obrigado", "obrigada",
+)
+
+private fun markedLanguage(text: String): Language? {
+    val words = text.lowercase().split(Regex("[^\\p{L}]+"))
+    return when {
+        text.any { it in "ñÑ¿¡" } -> Language.SPANISH
+        text.any { it in "ãõÃÕ" } || words.any { it in portugueseWords } -> Language.PORTUGUESE
+        else -> null
+    }.takeIf { text.length <= SHORT_TEXT }
+}
+
 internal fun choose(candidates: List<Language>, text: String, preferred: Collection<Language>): Language? {
-    val best = candidates.firstOrNull()
+    val best = markedLanguage(text) ?: candidates.firstOrNull()
     if (best in preferred || text.length > SHORT_TEXT) return best
     return candidates.firstOrNull { it in preferred } ?: best
 }

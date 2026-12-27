@@ -25,9 +25,11 @@ private fun WindowsDesktop.windowsOf(pids: Set<Int>): List<Rectangle> {
     return found.map(::bounds).filter { it.width > 30 && it.x > -5_000 }
 }
 
+private const val ANSWER = "Enviaré el informe esta tarde, ¿vale?"
+
 private fun prepareSettings() {
     val folder = File("build/windows").apply { mkdirs() }
-    val answer = File(folder, "answer.txt").absoluteFile.apply { writeText("Buenos días, ¿puedes revisar la presentación?") }
+    val answer = File(folder, "answer.txt").absoluteFile.apply { writeText(ANSWER) }
     val script = File(folder, "fake.cmd").absoluteFile.apply { writeText("@echo off\r\nfindstr x >nul\r\ntype \"${answer.path}\"\r\n") }
     SettingsStore(WindowsPlatform.settingsFile).update {
         it.copy(
@@ -63,6 +65,15 @@ fun main(args: Array<String>) {
             Thread.sleep(3_000)
             desktop.screenshot("tour-3-resultado")
             println("TOUR resultado=${desktop.windowsOf(pids())} ativo=${WindowsPlatform.activeApp()?.bundleId}")
+            val result = desktop.windowsOf(pids()).first()
+            desktop.click(result.x + 75, result.y + result.height - 38)
+            Thread.sleep(1_500)
+            desktop.screenshot("tour-3b-substituido")
+            desktop.click(area.x + 150, area.y + 190)
+            desktop.press(KeyEvent.VK_CONTROL, KeyEvent.VK_A)
+            val field = WindowsPlatform.activeApp()?.let { WindowsPlatform.readSelection(it, allowCopy = false) }
+            check(field?.text == ANSWER) { "campo ficou com ${field?.text?.length} caracteres" }
+            println("TOUR substituido=ok")
             desktop.click(area.x + 150, area.y + 60, times = 3)
             Thread.sleep(1_500)
             desktop.screenshot("tour-4-mensagem")

@@ -7,16 +7,24 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 private const val MAX_TEXT = 20_100
 private const val MAX_ANCESTORS = 40
+private const val READY_ATTEMPTS = 4
+private const val READY_DELAY_MILLIS = 120L
 private const val TIMEOUT_MILLIS = 700L
 
 internal data class Bounds(val left: Double, val top: Double, val width: Double, val height: Double)
 
 internal data class SelectedText(val text: String, val bounds: Bounds?, val editable: Boolean)
 
-internal data class FocusReport(val secure: Boolean = false, val editable: Boolean = false, val selection: SelectedText? = null)
+internal data class FocusReport(
+    val secure: Boolean = false,
+    val editable: Boolean = false,
+    val selection: SelectedText? = null,
+    val isReady: Boolean = false,
+)
 
 internal class UiAutomation {
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "bifrost-uia").apply { isDaemon = true } }
@@ -24,6 +32,18 @@ internal class UiAutomation {
 
     fun warmUp() {
         worker.execute { automation?.child(GET_FOCUSED_ELEMENT)?.close() }
+    }
+
+    fun awaken(pid: Int) {
+        thread(isDaemon = true) { inspect(pid) }
+    }
+
+    fun inspectWhenReady(pid: Int): FocusReport? {
+        repeat(READY_ATTEMPTS) {
+            inspect(pid)?.takeIf { it.isReady || it.secure }?.let { return it }
+            Thread.sleep(READY_DELAY_MILLIS)
+        }
+        return inspect(pid)
     }
 
     fun inspect(pid: Int): FocusReport? = onWorker {
@@ -59,7 +79,11 @@ internal class UiAutomation {
     private fun inspectFocused(root: ComObject, element: ComObject, pid: Int): FocusReport? {
         if (!belongsTo(element, pid)) return null
         if (isPassword(element)) return FocusReport(secure = true)
-        return FocusReport(editable = isEditable(element), selection = selectionAround(root, element, pid))
+        return FocusReport(
+            editable = isEditable(element),
+            selection = selectionAround(root, element, pid),
+            isReady = element.intResult(CONTROL_TYPE) !in containerControls,
+        )
     }
 
     private fun selectionAround(root: ComObject, start: ComObject, pid: Int): SelectedText? {
@@ -125,6 +149,7 @@ internal class UiAutomation {
         const val VALUE_PATTERN = 10002L
         const val EDIT_CONTROL = 50004
         const val DOCUMENT_CONTROL = 50030
+        val containerControls = setOf(null, 50032, 50033)
         const val ELEMENT_FROM_POINT = 7
         const val GET_FOCUSED_ELEMENT = 8
         const val RAW_VIEW_WALKER = 16

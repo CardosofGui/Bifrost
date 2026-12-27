@@ -74,13 +74,14 @@ object WindowsPlatform : Platform {
 
     override fun deleteApiKey(origin: String) = WindowsCredentials.delete(origin)
 
-    override fun prepare(app: ActiveApp) = Unit
+    override fun prepare(app: ActiveApp) = automation.awaken(app.pid)
 
     override fun readSelection(app: ActiveApp, allowCopy: Boolean): Selection? {
         if (app.pid == ownPid || activeApp()?.pid != app.pid) return null
-        val report = automation.inspect(app.pid) ?: return null
+        val isElectron = WindowsApps.isElectron(app.pid)
+        val report = (if (isElectron) automation.inspectWhenReady(app.pid) else automation.inspect(app.pid)) ?: return null
         if (report.secure) return null
-        val found = if (WindowsApps.isElectron(app.pid)) electronSelection(app.pid, report, allowCopy) else report.selection
+        val found = if (isElectron) electronSelection(app.pid, report, allowCopy) else report.selection
         return found?.toSelection(app.pid)
     }
 
