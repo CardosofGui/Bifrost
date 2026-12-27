@@ -16,7 +16,7 @@ Windows ARM, Microsoft Store, atualização automática, assinatura do instalado
 ## Abordagens para a parte nativa
 | Opção | Troca | Decisão |
 |---|---|---|
-| APIs do Windows direto do Kotlin, via JNA | Um só projeto, compila no Mac, sem compilador C++; chamadas COM da UI Automation são trabalhosas | Proposta |
+| APIs do Windows direto do Kotlin, via JNA | Um só projeto, compila no Mac, sem compilador C++; chamadas COM da UI Automation são trabalhosas | Escolhida: validada no Windows Server 2025 |
 | DLL em C++ | Acesso natural à UI Automation; exige Visual Studio Build Tools e segunda linguagem | Reserva, se o protótipo falhar |
 | Processo auxiliar em C# | Código simples; mais um processo e mais memória | Descartada |
 
@@ -33,7 +33,7 @@ Windows ARM, Microsoft Store, atualização automática, assinatura do instalado
 | Abrir com o sistema | SMAppService | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | Chave da API | Keychain | Gerenciador de Credenciais |
 | Configurações | Application Support | `%APPDATA%\Bifrost\settings.json` |
-| Detecção de idioma | NaturalLanguage | A definir na tarefa 5: serviço do Windows (ELS) ou Lingua |
+| Detecção de idioma | NaturalLanguage | Serviço do Windows (ELS), com marcas de português e espanhol em textos curtos |
 | Permissão de Acessibilidade | Necessária | Não existe |
 | Painel | Abaixo da barra | Acima da bandeja, junto à barra de tarefas |
 
@@ -48,3 +48,11 @@ Windows ARM, Microsoft Store, atualização automática, assinatura do instalado
 3. Chrome ativa UI Automation por padrão desde a versão 138. Apps com Chromium mais antigo podem não expor texto.
 4. Escalas diferentes por monitor: a UI Automation usa pixels físicos, e o AWT, lógicos.
 5. O instalador sem assinatura mostra o aviso do SmartScreen.
+
+## Resultado
+- Validado no GitHub Actions (Windows Server 2025, escala 100%): Bloco de Notas clássico, Edge e um app Electron; instalador, painel, sugestão, tradução com CLI simulada e substituição.
+- Idioma, em 38 frases curtas: ELS 3 erros, todos em inglês; Lingua 5 a 11 erros e 80 MB. O Mac erra 2.
+- Campos clássicos (`Edit`) não expõem `TextPattern`; são lidos por mensagens do Windows.
+- Apps Electron só expõem o campo depois da primeira consulta; a leitura é antecipada ao ativar o app e repetida até o campo aparecer.
+- A cópia feita em apps Electron pode entrar no histórico do Windows (Win + V); a tela de preferências avisa.
+- Não validado: Claude e Codex reais no Windows, Slack, VS Code, Bloco de Notas do Windows 11, apps WebView2, escalas e monitores mistos, reinício do PC.
