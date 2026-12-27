@@ -17,5 +17,6 @@ data class EnginePrompt(val system: String, val user: String)
 
 interface TextEngine : AutoCloseable {
     fun warmUp()
+    fun coolDown() = Unit
     suspend fun complete(prompt: EnginePrompt): String
 }

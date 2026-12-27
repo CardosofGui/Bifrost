@@ -93,6 +93,21 @@ class JvmCoreTest {
     }
 
     @Test
+    fun coolDownStopsIdleProcessAndEngineStillWorks() = runBlocking {
+        val pidFile = directory.resolve("idle-pid")
+        val executable = cli("claude", """echo $$ > '$pidFile'; read -r line; echo '{"type":"result","result":"hola"}'""")
+        ClaudeEngine(executable).use {
+            it.warmUp()
+            withTimeout(5.seconds) { while (!pidFile.exists() || pidFile.readText().isBlank()) delay(10) }
+            val pid = pidFile.readText().trim().toLong()
+            it.coolDown()
+            delay(200)
+            assertFalse(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false))
+            assertEquals("hola", it.complete(prompt))
+        }
+    }
+
+    @Test
     fun claudeReportsLoginAndTimeout() {
         val login = cli("login", """read -r line; echo '{"type":"result","is_error":true,"result":"Please run /login"}'""")
         assertEquals(EngineFailure.NOT_LOGGED_IN, failureOf(ClaudeEngine(login)))

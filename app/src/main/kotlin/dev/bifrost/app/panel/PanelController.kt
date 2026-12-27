@@ -37,7 +37,9 @@ class PanelController(
     private var trayX: Int? = null
     private var closedAt = 0L
     private var connectionJob: Job? = null
-    private val window = ComposeWindow().apply {
+    private var window: ComposeWindow? = null
+
+    private fun createWindow() = ComposeWindow().apply {
         isUndecorated = true
         isTransparent = true
         isAlwaysOnTop = true
@@ -53,7 +55,7 @@ class PanelController(
     fun toggle(clickX: Int? = null) {
         if (clickX != null) trayX = clickX
         when {
-            window.isVisible -> close()
+            window != null -> close()
             System.nanoTime() - closedAt > REOPEN_GUARD_NANOS -> show(Screen.Home)
         }
     }
@@ -94,10 +96,20 @@ class PanelController(
         }
     }
 
+    override fun setLoginItem(enabled: Boolean) {
+        MacPlatform.setLoginItem(enabled)
+        state.loginItem = MacPlatform.loginItemStatus()
+    }
+
     override fun close() {
-        if (!window.isVisible) return
-        window.isVisible = false
+        val current = window ?: return
+        window = null
+        current.isVisible = false
         closedAt = System.nanoTime()
+        SwingUtilities.invokeLater {
+            current.dispose()
+            System.gc()
+        }
     }
 
     override fun quit() = onQuit()
@@ -111,14 +123,16 @@ class PanelController(
         state.screen = screen
         state.settings = store.settings.value
         refreshEnvironment()
-        window.location = panelLocation()
-        window.isVisible = true
+        val current = window ?: createWindow().also { window = it }
+        current.location = panelLocation()
+        current.isVisible = true
         MacPlatform.activate()
-        window.toFront()
-        window.requestFocus()
+        current.toFront()
+        current.requestFocus()
     }
 
     private fun refreshEnvironment() {
+        state.loginItem = MacPlatform.loginItemStatus()
         state.runningApps = MacPlatform.runningApps().map { it.ref }.sortedBy { it.name.lowercase() }
         val locator = ExecutableLocator()
         state.installedEngines = EngineKind.entries.filter { locator.find(it.command) != null }.toSet()

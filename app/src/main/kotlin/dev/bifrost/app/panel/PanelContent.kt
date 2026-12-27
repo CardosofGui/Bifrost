@@ -54,7 +54,7 @@ fun PanelContent(state: PanelState, actions: PanelActions) {
             is Screen.ActionEditor -> ActionEditorScreen(screen.editing, actions)
             Screen.Agent -> AgentScreen(state, actions)
             Screen.Apps -> AppsScreen(state, actions)
-            Screen.Preferences -> PreferencesScreen(state.settings, actions)
+            Screen.Preferences -> PreferencesScreen(state, actions)
         }
     }
 }

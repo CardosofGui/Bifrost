@@ -61,6 +61,12 @@ Validado pelo Guilherme em Notas, Chrome, Slack e VS Code.
 - Gerenciadores de área de transferência podem registrar as seleções copiadas em apps Electron. Oferecer opção para desligar esse modo.
 - Pendente: posição da sugestão em seleções feitas pelo teclado no Chrome.
 
+## Acabamento
+- Memória na mesma medição, com sugestão e painel abertos: de 203 para 163 MB, com ajustes da JVM e descarte do painel ao fechar. Renderizar por software piorou e foi descartado.
+- O Claude pré-aquecido é encerrado após 10 minutos sem uso e volta quando uma sugestão aparece.
+- Início automático usa SMAppService e exige o app em Aplicativos.
+- `build-dmg.sh` gera o instalador em `dist/`. Falta Developer ID e notarização para outros Macs.
+
 ## Decisões minhas, abertas a correção
 - macOS 14 ou superior.
 - Detecção de idioma pelo NaturalLanguage do macOS, para poupar memória. O Windows terá implementação própria.

@@ -91,7 +91,7 @@ class ScreenRenderTest {
     }
 }
 
-private object NoOverlayActions : OverlayActions {
+internal object NoOverlayActions : OverlayActions {
     override fun translate(result: OverlayState.Result) = Unit
     override fun goBack(context: OfferContext) = Unit
     override fun chooseLanguage(context: OfferContext) = Unit
@@ -108,6 +108,7 @@ private object NoPanelActions : PanelActions {
     override fun change(transform: (Settings) -> Settings) = Unit
     override fun open(screen: Screen) = Unit
     override fun testConnection() = Unit
+    override fun setLoginItem(enabled: Boolean) = Unit
     override fun close() = Unit
     override fun quit() = Unit
 }

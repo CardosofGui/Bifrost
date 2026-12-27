@@ -28,13 +28,18 @@ val compileNative by tasks.registering(Exec::class) {
 compose.desktop {
     application {
         mainClass = "dev.bifrost.app.MainKt"
-        jvmArgs("-Dapple.awt.UIElement=true", "-Xmx256m")
+        jvmArgs(
+            "-Dapple.awt.UIElement=true", "-Xms16m", "-Xmx128m", "-Xss512k",
+            "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=48m",
+            "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20",
+        )
         nativeDistributions {
             packageName = "Bifrost"
             packageVersion = "1.0.0"
             appResourcesRootDir.set(layout.buildDirectory.dir("native"))
             macOS {
                 bundleID = "dev.bifrost.app"
+                iconFile.set(project.file("icons/Bifrost.icns"))
                 minimumSystemVersion = "14.0"
                 infoPlist { extraKeysRawXml = "<key>LSUIElement</key><true/>" }
             }
@@ -47,4 +52,11 @@ tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(co
 tasks.test {
     dependsOn(compileNative)
     systemProperty("compose.application.resources.dir", nativeLibrary.get().asFile.parent)
+}
+
+tasks.register("writeTestClasspath") {
+    dependsOn("testClasses", compileNative)
+    val runtime = sourceSets["test"].runtimeClasspath
+    val target = layout.buildDirectory.file("test-classpath.txt")
+    doLast { target.get().asFile.writeText(runtime.asPath) }
 }

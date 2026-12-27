@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import NaturalLanguage
+import ServiceManagement
 
 private let minimumLanguageConfidence = 0.8
 private let messagingTimeout: Float = 0.5
@@ -276,6 +277,32 @@ public func runningApps() -> UnsafeMutablePointer<CChar>? {
 @_cdecl("bf_activate")
 public func activate() {
     DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
+}
+
+@_cdecl("bf_is_already_running")
+public func isAlreadyRunning() -> Bool {
+    guard let bundleId = Bundle.main.bundleIdentifier, bundleId == "dev.bifrost.app" else { return false }
+    return NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).contains { $0.processIdentifier != getpid() }
+}
+
+@_cdecl("bf_login_item_status")
+public func loginItemStatus() -> Int32 {
+    switch SMAppService.mainApp.status {
+    case .enabled: return 1
+    case .requiresApproval: return 2
+    default: return 0
+    }
+}
+
+@_cdecl("bf_set_login_item")
+public func setLoginItem(_ enabled: Bool) -> Bool {
+    do {
+        if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        return true
+    } catch {
+        NSLog("Bifrost: início automático falhou: %@", error.localizedDescription)
+        return false
+    }
 }
 
 @_cdecl("bf_register_shortcut")

@@ -5,7 +5,6 @@ import dev.bifrost.core.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import java.util.concurrent.CountDownLatch
 import javax.swing.SwingUtilities
 import kotlin.io.path.Path
@@ -16,7 +15,7 @@ private fun settingsFile() = Path(System.getProperty("user.home"), "Library", "A
 private class BifrostApp {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = SettingsStore(settingsFile())
-    private val engines = EngineHolder()
+    private val engines = EngineHolder(scope)
     private val panel = PanelController(scope, store, engines, ::applySettings) { exitProcess(0) }
     private val controller = SelectionController(scope, store, engines, panel) { app ->
         panel.showActiveApp(app?.takeIf { it.pid.toLong() != ProcessHandle.current().pid() }?.ref)
@@ -27,20 +26,17 @@ private class BifrostApp {
         installTray(panel::toggle)
         MacPlatform.onShortcut { SwingUtilities.invokeLater { panel.toggle() } }
         controller.start()
-        warmUp()
+        engines.warmUp(store.settings.value.engine)
     }
 
     private fun applySettings() {
         controller.refreshActiveApp()
-        warmUp()
-    }
-
-    private fun warmUp() {
-        scope.launch(Dispatchers.IO) { engines.warmUp(store.settings.value.engine) }
+        engines.warmUp(store.settings.value.engine)
     }
 }
 
 fun main() {
+    if (MacPlatform.isAlreadyRunning()) exitProcess(0)
     MacPlatform.isTrusted(prompt = true)
     SwingUtilities.invokeLater { BifrostApp().start() }
     CountDownLatch(1).await()

@@ -3,6 +3,7 @@ package dev.bifrost.app.panel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.bifrost.app.LoginItemStatus
 import dev.bifrost.core.AppRef
 import dev.bifrost.core.EngineKind
 import dev.bifrost.core.Settings
@@ -32,6 +33,7 @@ class PanelState {
     var activeApp by mutableStateOf<AppRef?>(null)
     var runningApps by mutableStateOf<List<AppRef>>(emptyList())
     var installedEngines by mutableStateOf<Set<EngineKind>>(emptySet())
+    var loginItem by mutableStateOf(LoginItemStatus.DISABLED)
     var connection by mutableStateOf<ConnectionTest>(ConnectionTest.Idle)
 }
 
@@ -39,6 +41,7 @@ interface PanelActions {
     fun change(transform: (Settings) -> Settings)
     fun open(screen: Screen)
     fun testConnection()
+    fun setLoginItem(enabled: Boolean)
     fun close()
     fun quit()
 }

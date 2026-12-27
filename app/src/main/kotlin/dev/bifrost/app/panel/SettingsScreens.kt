@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.bifrost.app.LoginItemStatus
 import dev.bifrost.app.ui.BifrostIcon
 import dev.bifrost.app.ui.CardRow
 import dev.bifrost.app.ui.Divider
@@ -34,7 +35,6 @@ import dev.bifrost.app.ui.Toggle
 import dev.bifrost.core.AppRef
 import dev.bifrost.core.EngineKind
 import dev.bifrost.core.ScopeMode
-import dev.bifrost.core.Settings
 
 @Composable
 fun AppsScreen(state: PanelState, actions: PanelActions) {
@@ -131,11 +131,16 @@ private fun ConnectionRow(connection: ConnectionTest, actions: PanelActions) {
 }
 
 @Composable
-fun PreferencesScreen(settings: Settings, actions: PanelActions) {
+fun PreferencesScreen(state: PanelState, actions: PanelActions) {
     SubScreen("Preferências", Screen.Home, actions) {
         CardRow(minHeight = 72.dp) {
+            TitleAndDetail("Abrir junto com o Mac", loginItemDetail(state.loginItem))
+            Toggle(state.loginItem != LoginItemStatus.DISABLED, actions::setLoginItem)
+        }
+        Spacer(Modifier.height(9.dp))
+        CardRow(minHeight = 72.dp) {
             TitleAndDetail("Ler mensagens copiando", "Necessário em apps como o Slack")
-            Toggle(settings.readByCopying) { on -> actions.change { it.copy(readByCopying = on) } }
+            Toggle(state.settings.readByCopying) { on -> actions.change { it.copy(readByCopying = on) } }
         }
         Label(
             "Sua área de transferência é restaurada em seguida. Gerenciadores de área de transferência podem guardar esses trechos.",
@@ -144,4 +149,10 @@ fun PreferencesScreen(settings: Settings, actions: PanelActions) {
         Spacer(Modifier.weight(1f))
         LinkButton("Sair do Bifrost", BifrostIcon.POWER, Palette.Danger, onClick = actions::quit)
     }
+}
+
+private fun loginItemDetail(status: LoginItemStatus) = when (status) {
+    LoginItemStatus.NEEDS_APPROVAL -> "Aprove em Ajustes > Geral > Itens de Início"
+    LoginItemStatus.ENABLED -> "O Bifrost fica pronto ao ligar o Mac"
+    LoginItemStatus.DISABLED -> "Desligado"
 }

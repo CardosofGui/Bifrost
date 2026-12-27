@@ -35,10 +35,15 @@ class ClaudeEngine(
     }
 
     @Synchronized
-    override fun close() {
-        closed = true
+    override fun coolDown() {
         spare?.kill()
         spare = null
+    }
+
+    @Synchronized
+    override fun close() {
+        closed = true
+        coolDown()
     }
 
     @Synchronized

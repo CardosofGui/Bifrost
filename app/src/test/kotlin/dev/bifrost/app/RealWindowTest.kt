@@ -27,7 +27,7 @@ class RealWindowTest {
         val directory = Files.createTempDirectory("bifrost-window")
         val store = SettingsStore(directory.resolve("settings.json"))
         lateinit var panel: PanelController
-        onUi { panel = PanelController(CoroutineScope(Dispatchers.Default), store, EngineHolder(), {}, {}) }
+        onUi { panel = PanelController(CoroutineScope(Dispatchers.Default), store, EngineHolder(CoroutineScope(Dispatchers.Default)), {}, {}) }
         val before = Window.getWindows().filter { it.isVisible }.toSet()
         onUi { panel.toggle(400) }
         Thread.sleep(1_500)

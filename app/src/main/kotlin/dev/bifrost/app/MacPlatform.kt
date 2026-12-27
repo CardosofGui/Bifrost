@@ -12,6 +12,8 @@ import java.io.File
 
 enum class WatchEvent { SELECTION_MAY_HAVE_CHANGED, USER_INTERACTED, ACTIVE_APP_CHANGED, SHORTCUT_PRESSED }
 
+enum class LoginItemStatus { DISABLED, ENABLED, NEEDS_APPROVAL }
+
 enum class ReplaceMethod { FAILED, DIRECT, PASTE }
 
 @Serializable
@@ -39,6 +41,9 @@ internal interface BifrostLibrary : Library {
     fun bf_active_app(): Pointer?
     fun bf_running_apps(): Pointer?
     fun bf_activate()
+    fun bf_is_already_running(): Byte
+    fun bf_login_item_status(): Int
+    fun bf_set_login_item(enabled: Byte): Byte
     fun bf_register_shortcut(callback: WatchCallback)
     fun bf_prepare_app(pid: Int)
     fun bf_detect_language(text: String, supported: String, preferred: String): Pointer?
@@ -66,6 +71,12 @@ object MacPlatform {
         library.bf_running_apps().consume()?.let { Json.decodeFromString<List<ActiveApp>>(it) }.orEmpty()
 
     fun activate() = library.bf_activate()
+
+    fun isAlreadyRunning() = library.bf_is_already_running() != 0.toByte()
+
+    fun loginItemStatus(): LoginItemStatus = LoginItemStatus.entries[library.bf_login_item_status()]
+
+    fun setLoginItem(enabled: Boolean): Boolean = library.bf_set_login_item(enabled.toNative()) != 0.toByte()
 
     fun onShortcut(action: () -> Unit) {
         val callback = WatchCallback { action() }
