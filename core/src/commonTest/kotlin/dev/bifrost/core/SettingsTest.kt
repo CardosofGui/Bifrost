@@ -30,8 +30,16 @@ class SettingsTest {
     @Test
     fun allowingTwiceKeepsOneEntryAndRemovingClearsIt() {
         val scope = AppScope().withAllowed(slack, true).withAllowed(slack, true)
-        assertEquals(listOf(slack), scope.apps)
-        assertTrue(scope.withAllowed(slack, false).apps.isEmpty())
+        assertEquals(listOf(slack), scope.allowed)
+        assertTrue(scope.withAllowed(slack, false).allowed.isEmpty())
+    }
+
+    @Test
+    fun switchingModeKeepsBothLists() {
+        val chosen = AppScope().withAllowed(slack, true)
+        val exceptions = chosen.copy(mode = ScopeMode.ALL_EXCEPT_SELECTED).withAllowed(paseo, false)
+        assertTrue(exceptions.allows(slack.bundleId))
+        assertEquals(listOf(slack), exceptions.copy(mode = ScopeMode.ONLY_SELECTED).listed)
     }
 
     @Test

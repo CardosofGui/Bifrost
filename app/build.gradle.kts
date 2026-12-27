@@ -1,1 +1,49 @@
-plugins { base }
+plugins {
+    kotlin("jvm")
+    kotlin("plugin.compose")
+    kotlin("plugin.serialization")
+    id("org.jetbrains.compose")
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(compose.desktop.currentOs)
+    implementation("net.java.dev.jna:jna:5.19.1")
+    testImplementation(kotlin("test"))
+}
+
+val nativeLibrary = layout.buildDirectory.file("native/macos-arm64/libbifrost.dylib")
+
+val compileNative by tasks.registering(Exec::class) {
+    inputs.file("native/Bifrost.swift")
+    outputs.file(nativeLibrary)
+    commandLine(
+        "swiftc", "-O", "-swift-version", "5", "-emit-library", "-module-name", "Bifrost",
+        "-target", "arm64-apple-macosx14.0",
+        "native/Bifrost.swift", "-o", nativeLibrary.get().asFile.path,
+    )
+}
+
+compose.desktop {
+    application {
+        mainClass = "dev.bifrost.app.MainKt"
+        jvmArgs("-Dapple.awt.UIElement=true", "-Xmx256m")
+        nativeDistributions {
+            packageName = "Bifrost"
+            packageVersion = "1.0.0"
+            appResourcesRootDir.set(layout.buildDirectory.dir("native"))
+            macOS {
+                bundleID = "dev.bifrost.app"
+                minimumSystemVersion = "14.0"
+                infoPlist { extraKeysRawXml = "<key>LSUIElement</key><true/>" }
+            }
+        }
+    }
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(compileNative) }
+
+tasks.test {
+    dependsOn(compileNative)
+    systemProperty("compose.application.resources.dir", nativeLibrary.get().asFile.parent)
+}

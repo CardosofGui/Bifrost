@@ -25,17 +25,18 @@
 
 ### Task 1: Domínio (`core/src/commonMain`)
 **Produces:** `Language`, `TranslationRule`, `Settings`, `AppScope.allows(bundleId)`, `TextAction`, `Settings.restoreAction(id)`.
-- [ ] Testes de regras, escopo e ações; implementação; testes verdes.
+- [x] Testes de regras, escopo e ações; implementação; testes verdes.
 
 ### Task 2: Prompts e serviço (`core/src/commonMain`)
 **Produces:** `TextRequest`, `PromptBuilder.build(request): EnginePrompt`, `TextEngine`, `TextService.run(request): String`, `EngineException(reason)`.
-- [ ] Testes de delimitador, espaços, vazio e limite de tamanho; implementação; testes verdes.
+- [x] Testes de delimitador, espaços, vazio e limite de tamanho; implementação; testes verdes.
 
 ### Task 3: Persistência e motores (`core/src/jvmMain`)
 **Consumes:** `Settings`, `TextEngine`. **Produces:** `SettingsStore(path)`, `ExecutableLocator`, `ClaudeEngine`, `CodexEngine`, `createEngine(kind)`.
-- [ ] Testes com CLIs falsas: sucesso, sem login, morte do processo, tempo esgotado e cancelamento.
-- [ ] Teste real opcional com `BIFROST_LIVE=1`.
+- [x] Testes com CLIs falsas: sucesso, sem login, morte do processo, tempo esgotado e cancelamento.
+- [x] Teste real opcional com `BIFROST_LIVE=1`.
 
 ### Task 4: App (`app`)
 **Consumes:** todos acima. Integração nativa vinda do protótipo validado, menu da barra com app atual e apps permitidos, sugestão usando a regra do idioma detectado.
-- [ ] Empacotar, assinar e abrir; conferir detecção de idioma; remover `prototype/`.
+- [x] Empacotar, assinar e abrir; conferir detecção de idioma.
+- [ ] Validação manual do Guilherme e remoção de `prototype/`.
