@@ -9,6 +9,7 @@ import dev.bifrost.app.overlay.OverlayActions
 import dev.bifrost.app.overlay.OverlayContent
 import dev.bifrost.app.overlay.OverlayState
 import dev.bifrost.app.overlay.OverlayWindow
+import dev.bifrost.app.overlay.toTranslationContext
 import dev.bifrost.core.SettingsStore
 import dev.bifrost.core.TextRequest
 import kotlinx.coroutines.CancellationException
@@ -97,7 +98,13 @@ class SelectionController(
         overlay.showAt(context.selection)
     }
 
-    override fun showOffer(context: OfferContext) = moveTo(OverlayState.Offer(context))
+    override fun goBack(context: OfferContext) = moveTo(context.previous ?: OverlayState.Offer(context))
+
+    override fun translate(result: OverlayState.Result) {
+        val preferred = listOf(result.context.source, result.context.target)
+        val context = result.toTranslationContext(MacPlatform.detectLanguage(result.text, preferred))
+        run(context, Operation.Translate(context.target))
+    }
 
     override fun chooseLanguage(context: OfferContext) = moveTo(OverlayState.ChooseLanguage(context))
 
@@ -114,7 +121,7 @@ class SelectionController(
     }
 
     private suspend fun resultOf(context: OfferContext, operation: Operation): OverlayState = try {
-        val text = context.selection.text
+        val text = context.text
         val request = when (operation) {
             is Operation.Translate -> TextRequest.Translate(text, context.source, operation.target)
             is Operation.Improve -> TextRequest.Improve(text, operation.action)

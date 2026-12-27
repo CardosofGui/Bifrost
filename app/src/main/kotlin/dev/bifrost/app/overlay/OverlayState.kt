@@ -4,7 +4,13 @@ import dev.bifrost.app.Selection
 import dev.bifrost.core.Language
 import dev.bifrost.core.TextAction
 
-data class OfferContext(val selection: Selection, val source: Language, val target: Language)
+data class OfferContext(
+    val selection: Selection,
+    val source: Language,
+    val target: Language,
+    val text: String = selection.text,
+    val previous: OverlayState.Result? = null,
+)
 
 sealed interface Operation {
     data class Translate(val target: Language) : Operation
@@ -26,11 +32,18 @@ sealed interface OverlayState {
     data class Failure(override val context: OfferContext, val operation: Operation, val message: String) : Visible
 }
 
+fun OverlayState.Result.toTranslationContext(detected: Language?): OfferContext {
+    val source = detected ?: context.source
+    val target = if (context.target == source) context.source else context.target
+    return context.copy(source = source, target = target, text = text, previous = this)
+}
+
 interface OverlayActions {
-    fun showOffer(context: OfferContext)
     fun chooseLanguage(context: OfferContext)
     fun chooseAction(context: OfferContext)
     fun run(context: OfferContext, operation: Operation)
+    fun translate(result: OverlayState.Result)
+    fun goBack(context: OfferContext)
     fun replace(result: OverlayState.Result)
     fun copy(result: OverlayState.Result)
     fun createAction()

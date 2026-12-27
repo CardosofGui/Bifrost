@@ -103,7 +103,7 @@ private fun MenuHeader(title: String, onBack: () -> Unit, trailing: @Composable 
 @Composable
 private fun LanguageMenu(context: OfferContext, actions: OverlayActions) {
     Column(Modifier.width(300.dp).padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-        MenuHeader("Traduzir para", { actions.showOffer(context) }) { IconButton(BifrostIcon.CLOSE, "Fechar", onClick = actions::close) }
+        MenuHeader("Traduzir para", { actions.goBack(context) }) { IconButton(BifrostIcon.CLOSE, "Fechar", onClick = actions::close) }
         Column(Modifier.heightIn(max = 290.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             (Language.entries - context.source).forEach { language ->
                 CardRow({ actions.run(context, Operation.Translate(language)) }, minHeight = 42.dp) {
@@ -118,7 +118,7 @@ private fun LanguageMenu(context: OfferContext, actions: OverlayActions) {
 @Composable
 private fun ActionMenu(state: OverlayState.ChooseAction, actions: OverlayActions) {
     Column(Modifier.width(382.dp).padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 6.dp)) {
-        MenuHeader("Melhorar escrita", { actions.showOffer(state.context) }) {
+        MenuHeader("Melhorar escrita", { actions.goBack(state.context) }) {
             IconButton(BifrostIcon.SLIDERS, "Gerenciar ações", onClick = actions::manageActions)
         }
         Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -153,7 +153,8 @@ private fun OutcomeCard(context: OfferContext, operation: Operation, actions: Ov
 
 @Composable
 private fun TranslationHeader(context: OfferContext, operation: Operation.Translate, actions: OverlayActions) {
-    Icon(BifrostIcon.RAINBOW, size = 20.dp)
+    if (context.previous == null) Icon(BifrostIcon.RAINBOW, size = 20.dp)
+    else IconButton(BifrostIcon.ARROW_LEFT, "Voltar") { actions.goBack(context) }
     Label(context.source.label, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 14.dp))
     Icon(BifrostIcon.ARROW_RIGHT, Palette.TextMuted)
     Row(
@@ -198,6 +199,10 @@ private fun ResultBody(state: OverlayState.Result, actions: OverlayActions) {
         Spacer(Modifier.width(8.dp))
         IconButton(BifrostIcon.RETRY, "Tentar de novo") { actions.run(state.context, state.operation) }
         Spacer(Modifier.weight(1f))
+        if (state.operation is Operation.Improve) {
+            ActionButton("Traduzir", BifrostIcon.LANGUAGES, ButtonTone.NEUTRAL) { actions.translate(state) }
+            Spacer(Modifier.width(8.dp))
+        }
         if (state.context.selection.editable) {
             ActionButton("Substituir", BifrostIcon.REPLACE, ButtonTone.PRIMARY) { actions.replace(state) }
         }

@@ -9,6 +9,7 @@ import dev.bifrost.app.overlay.Operation
 import dev.bifrost.app.overlay.OverlayActions
 import dev.bifrost.app.overlay.OverlayContent
 import dev.bifrost.app.overlay.OverlayState
+import dev.bifrost.app.overlay.toTranslationContext
 import dev.bifrost.app.panel.PANEL_HEIGHT
 import dev.bifrost.app.panel.PANEL_WIDTH
 import dev.bifrost.app.panel.PanelActions
@@ -64,6 +65,9 @@ class ScreenRenderTest {
         overlay("working", OverlayState.Working(context, translate))
         overlay("result", OverlayState.Result(context, translate, "¿Puedes revisar la presentación para mañana?"))
         overlay("long", OverlayState.Result(context, Operation.Improve(settings.actions[2]), "Pode revisar os slides até amanhã? ".repeat(40)))
+        val improved = OverlayState.Result(context, Operation.Improve(settings.actions[0]), "Você poderia revisar a apresentação até amanhã, por favor?")
+        overlay("improved", improved)
+        overlay("improved-translated", OverlayState.Result(improved.toTranslationContext(null), translate, "¿Podría revisar la presentación para mañana, por favor?"))
         overlay("failure", OverlayState.Failure(context, translate, "Faça login na CLI pelo Terminal"))
     }
 
@@ -88,7 +92,8 @@ class ScreenRenderTest {
 }
 
 private object NoOverlayActions : OverlayActions {
-    override fun showOffer(context: OfferContext) = Unit
+    override fun translate(result: OverlayState.Result) = Unit
+    override fun goBack(context: OfferContext) = Unit
     override fun chooseLanguage(context: OfferContext) = Unit
     override fun chooseAction(context: OfferContext) = Unit
     override fun run(context: OfferContext, operation: Operation) = Unit
