@@ -10,6 +10,8 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 private const val STORE_APP_HOST = "applicationframehost.exe"
+private const val EMBEDDED_BROWSER = "msedgewebview2.exe"
+private const val MAX_ANCESTORS = 6
 private const val LIMITED_INFORMATION = 0x1000
 private const val OWNER = 4
 private const val CLOAKED = 14
@@ -34,6 +36,12 @@ internal object WindowsApps {
                 listOf("resources/app.asar", "resources/app", "resources/default_app.asar").any { directory.resolve(it).exists() }
             }
         }
+    }
+
+    fun isEmbeddedBrowserOf(pid: Int, host: Int): Boolean {
+        if (!executableOf(pid)?.name.equals(EMBEDDED_BROWSER, ignoreCase = true)) return false
+        val ancestors = generateSequence(ProcessHandle.of(pid.toLong()).orElse(null)) { it.parent().orElse(null) }
+        return ancestors.take(MAX_ANCESTORS).any { it.pid().toInt() == host }
     }
 
     private fun appOf(window: Pointer): ActiveApp? {

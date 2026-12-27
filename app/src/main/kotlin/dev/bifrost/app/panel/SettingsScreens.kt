@@ -80,7 +80,7 @@ fun PreferencesScreen(state: PanelState, actions: PanelActions) {
             Toggle(state.settings.readByCopying) { on -> actions.change { it.copy(readByCopying = on) } }
         }
         Label(
-            "Sua área de transferência é restaurada em seguida. Gerenciadores de área de transferência podem guardar esses trechos.",
+            "Sua área de transferência é restaurada em seguida. ${state.labels.clipboardNote}",
             12, color = Palette.TextMuted, modifier = Modifier.padding(top = 12.dp), maxLines = 3,
         )
         Spacer(Modifier.weight(1f))

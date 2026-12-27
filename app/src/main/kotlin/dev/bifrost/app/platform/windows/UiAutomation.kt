@@ -34,7 +34,7 @@ internal class UiAutomation {
         (focused ?: FocusReport()).copy(selection = underPointer)
     }
 
-    fun isFocusSecure(): Boolean = onWorker { automation?.child(GET_FOCUSED_ELEMENT)?.use(::isPassword) } ?: false
+    fun isFocusSafe(): Boolean = onWorker { automation?.child(GET_FOCUSED_ELEMENT)?.use { !isPassword(it) } } ?: false
 
     private fun <T> onWorker(task: () -> T?): T? {
         val pending = worker.submit(Callable(task))
@@ -57,13 +57,13 @@ internal class UiAutomation {
     }
 
     private fun inspectFocused(root: ComObject, element: ComObject, pid: Int): FocusReport? {
-        if (element.intResult(PROCESS_ID) != pid) return null
+        if (!belongsTo(element, pid)) return null
         if (isPassword(element)) return FocusReport(secure = true)
         return FocusReport(editable = isEditable(element), selection = selectionAround(root, element, pid))
     }
 
     private fun selectionAround(root: ComObject, start: ComObject, pid: Int): SelectedText? {
-        if (start.intResult(PROCESS_ID) != pid) return null
+        if (!belongsTo(start, pid) || isPassword(start)) return null
         selectionOf(start)?.let { return it }
         return root.child(RAW_VIEW_WALKER)?.use { walker -> selectionAbove(walker, start) }
     }
@@ -96,6 +96,11 @@ internal class UiAutomation {
                 if (text.isBlank()) null else SelectedText(text, unionOf(range.doubles(RANGE_BOUNDS)), editable)
             }
         }
+    }
+
+    private fun belongsTo(element: ComObject, pid: Int): Boolean {
+        val owner = element.intResult(PROCESS_ID) ?: return false
+        return owner == pid || WindowsApps.isEmbeddedBrowserOf(owner, pid)
     }
 
     private fun isPassword(element: ComObject) = element.intResult(IS_PASSWORD).let { it != null && it != 0 }

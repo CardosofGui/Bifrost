@@ -27,12 +27,14 @@ internal class WindowsClipboard(private val owner: () -> Pointer?) {
         ClipboardSnapshot(saved, complete)
     }
 
-    fun restore(snapshot: ClipboardSnapshot) {
-        whileOpen {
+    fun restore(snapshot: ClipboardSnapshot): Boolean {
+        if (snapshot.formats.isEmpty() && !snapshot.isComplete) return false
+        return whileOpen(RESTORE_ATTEMPTS) {
             user32.EmptyClipboard()
             snapshot.formats.forEach { put(it.id, it.data) }
             if (snapshot.formats.isNotEmpty()) put(hiddenFromHistory, ByteArray(4))
-        }
+            true
+        } ?: false
     }
 
     fun text(): String? = whileOpen { bytesOf(UNICODE_TEXT, MAX_SNAPSHOT_BYTES)?.toString(Charsets.UTF_16LE)?.substringBefore('\u0000')?.normalized() }
@@ -44,8 +46,8 @@ internal class WindowsClipboard(private val owner: () -> Pointer?) {
         put(UNICODE_TEXT, windowsText.toByteArray(Charsets.UTF_16LE))
     } ?: false
 
-    private fun <T> whileOpen(action: () -> T): T? {
-        repeat(20) {
+    private fun <T> whileOpen(attempts: Int = 20, action: () -> T): T? {
+        repeat(attempts) {
             if (user32.OpenClipboard(owner())) {
                 try {
                     return action()
@@ -81,6 +83,7 @@ internal class WindowsClipboard(private val owner: () -> Pointer?) {
     }
 
     private fun isDerived(format: Int, all: List<Int>) = when (format) {
+        DEVICE_INDEPENDENT_BITMAP -> BITMAP_V5 in all
         BITMAP, PALETTE -> DEVICE_INDEPENDENT_BITMAP in all || BITMAP_V5 in all
         else -> format >= FIRST_REGISTERED && nameOf(format) in oleBookkeeping
     }
@@ -94,6 +97,7 @@ internal class WindowsClipboard(private val owner: () -> Pointer?) {
     }
 
     private companion object {
+        const val RESTORE_ATTEMPTS = 100
         const val MOVEABLE = 2
         const val BITMAP = 2
         const val METAFILE = 3

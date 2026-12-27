@@ -1,6 +1,7 @@
 package dev.bifrost.app
 
 import dev.bifrost.app.platform.ActiveApp
+import dev.bifrost.app.platform.ReplaceMethod
 import dev.bifrost.app.platform.Selection
 import dev.bifrost.app.platform.WatchEvent
 import dev.bifrost.app.platform.Platform
@@ -142,7 +143,17 @@ class SelectionController(
 
     override fun replace(result: OverlayState.Result) {
         close()
-        scope.launch { platform.replace(result.context.selection, result.text) }
+        scope.launch {
+            val outcome = platform.replace(result.context.selection, result.text)
+            if (outcome == ReplaceMethod.FAILED) SwingUtilities.invokeLater { showAgain(result) }
+        }
+    }
+
+    private fun showAgain(result: OverlayState.Result) {
+        val selection = result.context.selection
+        if (state != OverlayState.Hidden || platform.activeApp()?.pid != selection.pid) return
+        state = result
+        overlay.showAt(selection)
     }
 
     override fun copy(result: OverlayState.Result) {

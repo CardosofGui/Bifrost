@@ -24,10 +24,17 @@ private fun builtInEngine(config: EngineConfig.BuiltIn, locator: ExecutableLocat
     )
 }
 
+private val windowsShells = setOf("cmd", "powershell", "pwsh", "wscript", "cscript")
+
+private fun runsThroughShell(words: List<String>): Boolean {
+    val program = words.first().substringAfterLast('/').substringAfterLast('\\').lowercase().removeSuffix(".exe")
+    return program in windowsShells || words.drop(1).any { word -> listOf(".cmd", ".bat").any { word.endsWith(it, ignoreCase = true) } }
+}
+
 private fun customEngine(cli: CustomCli, locator: ExecutableLocator): TextEngine {
     val words = parseCommandLine(cli.commandLine) ?: throw EngineException(EngineFailure.INVALID_CONFIGURATION, cli.name)
     val executable = locator.find(words.first()) ?: throw EngineException(EngineFailure.NOT_INSTALLED, words.first())
-    if (executable.isBatchScript() && words.any { PROMPT_PLACEHOLDER in it }) {
+    if ((executable.isBatchScript() || runsThroughShell(words)) && words.any { PROMPT_PLACEHOLDER in it }) {
         throw EngineException(EngineFailure.UNSAFE_SCRIPT, "remova $PROMPT_PLACEHOLDER do comando")
     }
     return OneShotCliEngine(listOf(executable.toString()) + words.drop(1))

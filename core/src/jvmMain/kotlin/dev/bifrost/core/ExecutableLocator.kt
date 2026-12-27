@@ -17,10 +17,11 @@ class ExecutableLocator(
 ) {
     fun find(command: String): Path? {
         val expanded = command.replaceFirst(Regex("^~(?=[/\\\\])"), Regex.escapeReplacement(System.getProperty("user.home")))
+        val requested = pathOrNull(expanded) ?: return null
         val isPath = '/' in expanded || File.separatorChar in expanded
-        val bases = if (isPath) listOfNotNull(pathOrNull(expanded)) else directories.map { it.resolve(expanded) }
+        val bases = if (isPath) listOf(requested) else directories.map { it.resolve(requested) }
         return suffixesFor(expanded).firstNotNullOfOrNull { suffix ->
-            bases.map { it.resolveSibling("${it.fileName}$suffix") }.firstOrNull(::isUsable)
+            bases.filter { it.fileName != null }.map { it.resolveSibling("${it.fileName}$suffix") }.firstOrNull(::isUsable)
         }
     }
 

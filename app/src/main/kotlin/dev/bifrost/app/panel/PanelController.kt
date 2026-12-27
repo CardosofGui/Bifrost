@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import java.awt.MouseInfo
 import java.awt.Point
 import java.awt.Rectangle
+import java.awt.Window
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import javax.swing.SwingUtilities
@@ -52,6 +53,7 @@ class PanelController(
     private var window: ComposeWindow? = null
 
     private fun createWindow() = ComposeWindow().apply {
+        if (platform.opensPanelAtBottom) type = Window.Type.UTILITY
         isUndecorated = true
         isTransparent = true
         isAlwaysOnTop = true

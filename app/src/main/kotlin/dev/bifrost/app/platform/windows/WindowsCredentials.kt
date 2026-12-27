@@ -3,6 +3,7 @@ package dev.bifrost.app.platform.windows
 import com.sun.jna.Memory
 import com.sun.jna.WString
 import com.sun.jna.ptr.PointerByReference
+import java.lang.ref.Reference
 
 private const val GENERIC = 1
 private const val LOCAL_MACHINE = 2
@@ -37,7 +38,13 @@ internal object WindowsCredentials {
             setInt(48, LOCAL_MACHINE)
             setPointer(72, user)
         }
-        return credentials.CredWriteW(credential, 0).also { content.clear() }
+        return try {
+            credentials.CredWriteW(credential, 0)
+        } finally {
+            content.clear()
+            Reference.reachabilityFence(name)
+            Reference.reachabilityFence(user)
+        }
     }
 
     fun delete(origin: String) {

@@ -36,14 +36,17 @@ enum class PlatformLabels(
     val openAtLoginEnabled: String,
     val openAtLoginNeedsApproval: String,
     val secretStore: String,
+    val clipboardNote: String,
 ) {
     MAC(
         "⌥ Espaço", "Abrir junto com o Mac", "O Bifrost fica pronto ao ligar o Mac",
         "Aprove em Ajustes > Geral > Itens de Início", "Keychain do Mac",
+        "Gerenciadores de área de transferência podem guardar esses trechos.",
     ),
     WINDOWS(
         "Ctrl + Alt + Espaço", "Abrir junto com o Windows", "O Bifrost fica pronto ao ligar o PC",
         "Ative em Configurações > Aplicativos > Inicialização", "Gerenciador de Credenciais",
+        "O histórico do Windows (Win + V) pode guardar esses trechos.",
     ),
 }
 

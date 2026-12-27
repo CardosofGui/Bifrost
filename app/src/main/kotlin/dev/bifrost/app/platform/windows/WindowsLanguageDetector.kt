@@ -8,6 +8,7 @@ import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
 import com.sun.jna.win32.StdCallLibrary
 import dev.bifrost.core.Language
+import java.lang.ref.Reference
 
 @Suppress("FunctionName")
 internal interface LinguisticServices : StdCallLibrary {
@@ -29,7 +30,9 @@ internal object WindowsLanguageDetector {
         }
         val found = PointerByReference()
         val count = IntByReference()
-        if (library.MappingGetServices(options, found, count) >= 0 && count.value > 0) found.value else null
+        val status = library.MappingGetServices(options, found, count)
+        Reference.reachabilityFence(identifier)
+        if (status >= 0 && count.value > 0) found.value else null
     }
 
     fun detect(text: String, preferred: Collection<Language>): Language? = choose(candidates(text), text, preferred)

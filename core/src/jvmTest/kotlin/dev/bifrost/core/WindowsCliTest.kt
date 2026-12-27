@@ -51,6 +51,21 @@ class WindowsCliTest {
     }
 
     @Test
+    fun refusesPromptArgumentThroughShell() {
+        program("cmd.exe")
+        program("node.exe")
+        listOf("cmd /c ia {prompt}", "node ia.cmd {prompt}").forEach {
+            assertEquals(EngineFailure.UNSAFE_SCRIPT, failureOf(EngineConfig.Cli(CustomCli("1", "IA", it))), it)
+        }
+    }
+
+    @Test
+    fun invalidNamesAreNotFound() {
+        assertEquals(null, windowsLocator.find("ia?|<x>"))
+        assertEquals(null, windowsLocator.find("ia\u0000"))
+    }
+
+    @Test
     fun quotesArgumentsForWindows() {
         assertEquals("simples", quoteForWindows("simples"))
         assertEquals("\"\"", quoteForWindows(""))
@@ -76,6 +91,7 @@ class WindowsCliTest {
         val java = Path(System.getProperty("java.home"), "bin", if (isWindows) "java.exe" else "java").toString()
         val expected = "${prompt.system}\n\n${prompt.user}"
         assertEquals(expected, OneShotCliEngine(listOf(java, source.toString())).complete(prompt))
-        assertEquals(expected, OneShotCliEngine(listOf(java, source.toString(), PROMPT_PLACEHOLDER)).complete(prompt))
+        val latin = EnginePrompt(prompt.system, prompt.user.replace("👍", "ü"))
+        assertEquals("${latin.system}\n\n${latin.user}", OneShotCliEngine(listOf(java, source.toString(), PROMPT_PLACEHOLDER)).complete(latin))
     }
 }

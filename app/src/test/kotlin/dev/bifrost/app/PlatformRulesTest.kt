@@ -6,6 +6,7 @@ import dev.bifrost.app.platform.windows.Bounds
 import dev.bifrost.app.platform.windows.ClickTracker
 import dev.bifrost.app.platform.windows.ScreenPoint
 import dev.bifrost.app.platform.windows.choose
+import dev.bifrost.app.platform.windows.logicalButtons
 import dev.bifrost.app.platform.windows.toLogical
 import dev.bifrost.app.platform.windows.unionOf
 import dev.bifrost.core.Language
@@ -54,6 +55,14 @@ class PlatformRulesTest {
         assertTrue(clicks.selectedUntil(ScreenPoint(10, 10)))
         clicks.press(ScreenPoint(10, 10), 5_000)
         assertFalse(clicks.selectedUntil(ScreenPoint(10, 10)))
+    }
+
+    @Test
+    fun followsSwappedMouseButtons() {
+        assertEquals(0x1, logicalButtons(0x1, swapped = false))
+        assertEquals(0x1, logicalButtons(0x4, swapped = true))
+        assertEquals(0x8, logicalButtons(0x2, swapped = true))
+        assertEquals(0x400, logicalButtons(0x400, swapped = true))
     }
 
     @Test

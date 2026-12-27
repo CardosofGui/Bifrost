@@ -16,8 +16,8 @@ private const val KEY_EXTENDED = 1
 private const val KEY_UP = 2
 private const val MODIFIER_WAIT_ATTEMPTS = 40
 
-internal fun pressWithControl(key: Int): Boolean {
-    if (!waitForModifiersReleased()) return false
+internal fun pressWithControl(key: Int, target: Int): Boolean {
+    if (!waitForModifiersReleased() || WindowsApps.active()?.pid != target) return false
     val extended = if (key == VK_INSERT) KEY_EXTENDED else 0
     val strokes = listOf(VK_CONTROL to 0, key to extended, key to (extended or KEY_UP), VK_CONTROL to KEY_UP)
     Memory(strokes.size.toLong() * INPUT_SIZE).use { inputs ->

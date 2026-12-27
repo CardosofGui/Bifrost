@@ -34,7 +34,7 @@ compose.desktop {
     application {
         mainClass = "dev.bifrost.app.MainKt"
         jvmArgs(
-            "-Dapple.awt.UIElement=true", "-Xms16m", "-Xmx128m", "-Xss512k",
+            "-Dapple.awt.UIElement=true", "-Xms16m", if (onMac) "-Xmx128m" else "-Xmx256m", "-Xss512k",
             "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=48m",
             "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20",
         )

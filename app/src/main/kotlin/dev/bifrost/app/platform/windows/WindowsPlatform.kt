@@ -13,9 +13,12 @@ import dev.bifrost.core.Language
 import java.awt.GraphicsConfiguration
 import java.awt.GraphicsEnvironment
 import java.awt.Window
+import kotlin.concurrent.thread
 import kotlin.io.path.Path
 
 private const val ALREADY_EXISTS = 183
+private const val COPY_WAIT_MILLIS = 300
+private const val LATE_COPY_MILLIS = 1_500
 private const val EXTENDED_STYLE = -20
 private const val NO_ACTIVATE_TOOL_WINDOW = 0x08000080L
 
@@ -77,19 +80,19 @@ object WindowsPlatform : Platform {
         if (app.pid == ownPid || activeApp()?.pid != app.pid) return null
         val report = automation.inspect(app.pid) ?: return null
         if (report.secure) return null
-        val found = if (WindowsApps.isElectron(app.pid)) electronSelection(report, allowCopy) else report.selection
+        val found = if (WindowsApps.isElectron(app.pid)) electronSelection(app.pid, report, allowCopy) else report.selection
         return found?.toSelection(app.pid)
     }
 
     override fun detectLanguage(text: String, preferred: Collection<Language>) = WindowsLanguageDetector.detect(text, preferred)
 
     override fun replace(selection: Selection, text: String): ReplaceMethod {
-        if (activeApp()?.pid != selection.pid || automation.isFocusSecure()) return ReplaceMethod.FAILED
+        if (activeApp()?.pid != selection.pid || !automation.isFocusSafe()) return ReplaceMethod.FAILED
         val saved = clipboard.snapshot()
         if (!clipboard.setText(text, temporary = saved != null)) return ReplaceMethod.FAILED
         val ownChange = clipboard.changeCount
-        val pasted = pressWithControl(VK_V)
-        Thread.sleep(400)
+        val pasted = pressWithControl(VK_V, selection.pid)
+        if (pasted) Thread.sleep(400)
         if (saved != null && clipboard.changeCount == ownChange) clipboard.restore(saved)
         return if (pasted) ReplaceMethod.PASTE else ReplaceMethod.FAILED
     }
@@ -98,26 +101,34 @@ object WindowsPlatform : Platform {
         clipboard.setText(text, temporary = false)
     }
 
-    private fun electronSelection(report: FocusReport, allowCopy: Boolean): SelectedText? = when {
+    private fun electronSelection(pid: Int, report: FocusReport, allowCopy: Boolean): SelectedText? = when {
         report.editable -> report.selection?.takeIf(SelectedText::editable)
-        allowCopy -> copySelection()
+        allowCopy -> copySelection(pid)
         else -> null
     }
 
-    private fun copySelection(): SelectedText? {
+    private fun copySelection(pid: Int): SelectedText? {
         val saved = clipboard.snapshot()?.takeIf(ClipboardSnapshot::isComplete) ?: return null
         val original = clipboard.changeCount
-        if (!pressWithControl(VK_INSERT)) return null
-        repeat(30) {
+        if (!pressWithControl(VK_INSERT, pid)) return null
+        if (!clipboardChanged(original, COPY_WAIT_MILLIS)) {
+            thread(isDaemon = true) { if (clipboardChanged(original, LATE_COPY_MILLIS)) clipboard.restore(saved) }
+            return null
+        }
+        val text = clipboard.text()
+        clipboard.restore(saved)
+        return text?.takeIf { it.isNotBlank() && activeApp()?.pid == pid }?.let { SelectedText(it, null, editable = false) }
+    }
+
+    private fun clipboardChanged(original: Int, limitMillis: Int): Boolean {
+        repeat(limitMillis / 10) {
             Thread.sleep(10)
             if (clipboard.changeCount != original) {
                 Thread.sleep(20)
-                val text = clipboard.text()
-                clipboard.restore(saved)
-                return text?.takeIf(String::isNotBlank)?.let { SelectedText(it, null, editable = false) }
+                return true
             }
         }
-        return null
+        return false
     }
 
     private fun SelectedText.toSelection(pid: Int): Selection {
