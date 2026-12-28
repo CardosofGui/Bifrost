@@ -28,7 +28,15 @@ sealed interface OverlayState {
     data class ChooseLanguage(override val context: OfferContext) : Visible
     data class ChooseAction(override val context: OfferContext, val actions: List<TextAction>) : Visible
     data class Working(override val context: OfferContext, val operation: Operation) : Visible
-    data class Result(override val context: OfferContext, val operation: Operation, val text: String) : Visible
+    data class Result(
+        override val context: OfferContext,
+        val operation: Operation,
+        val text: String,
+        val notice: String? = null,
+    ) : Visible
+    data class Editing(val result: Result) : Visible {
+        override val context get() = result.context
+    }
     data class Failure(override val context: OfferContext, val operation: Operation, val message: String) : Visible
 }
 
@@ -38,7 +46,15 @@ fun OverlayState.Result.toTranslationContext(detected: Language?): OfferContext 
     return context.copy(source = source, target = target, text = text, previous = this)
 }
 
+fun OverlayState.Result.toImprovementContext(): OfferContext {
+    val translation = operation as? Operation.Translate ?: return context
+    return context.copy(source = translation.target, target = context.source, text = text, previous = this)
+}
+
 interface OverlayActions {
+    fun improve(result: OverlayState.Result)
+    fun edit(result: OverlayState.Result)
+    fun finishEditing(result: OverlayState.Result)
     fun chooseLanguage(context: OfferContext)
     fun chooseAction(context: OfferContext)
     fun run(context: OfferContext, operation: Operation)

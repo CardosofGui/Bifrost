@@ -64,7 +64,7 @@ class TextServiceTest {
     @Test
     fun improvementMayKeepTheSameText() = runTest {
         val engine = FakeEngine("Tudo certo por aqui")
-        TextService(engine).run(TextRequest.Improve("Tudo certo por aqui", BuiltInAction.GRAMMAR.original()))
+        TextService(engine).run(TextRequest.Improve("Tudo certo por aqui", Language.PORTUGUESE, BuiltInAction.GRAMMAR.original()))
         assertEquals(1, engine.prompts.size)
     }
 
@@ -72,6 +72,6 @@ class TextServiceTest {
     fun taskComesFromTargetOrAction() {
         assertContains(PromptBuilder.build(translate("Oi")).user, "must be written in Spanish, not in Brazilian Portuguese")
         val action = BuiltInAction.GRAMMAR.original()
-        assertContains(PromptBuilder.build(TextRequest.Improve("Oi", action)).user, action.instructions)
+        assertContains(PromptBuilder.build(TextRequest.Improve("Oi", Language.PORTUGUESE, action)).user, action.instructions)
     }
 }

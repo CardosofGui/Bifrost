@@ -20,6 +20,7 @@ private enum WatchEvent: Int32 {
     case userInteracted = 1
     case activeAppChanged = 2
     case shortcutPressed = 3
+    case selectedAll = 4
 }
 
 private struct ActiveApp: Encodable {
@@ -148,11 +149,31 @@ private func webAreas(in app: NSRunningApplication) -> [AXUIElement] {
     return areas
 }
 
-private func findSelection(in app: NSRunningApplication, allowCopy: Bool) -> SelectedText? {
+private func frame(of element: AXUIElement) -> CGRect? {
+    guard let position = attribute(element, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
+          let size = attribute(element, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+    var origin = CGPoint.zero
+    var extent = CGSize.zero
+    AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &origin)
+    AXValueGetValue(unsafeDowncast(size, to: AXValue.self), .cgSize, &extent)
+    return extent.width > 0 && extent.height > 0 ? CGRect(origin: origin, size: extent) : nil
+}
+
+private func copiedSelection(from app: NSRunningApplication, field: AXUIElement) -> SelectedText? {
+    copySelection(from: app).map { SelectedText(text: $0, bounds: frame(of: field) ?? rect(from: nil), editable: true) }
+}
+
+private func anchored(_ selection: SelectedText, to field: AXUIElement) -> SelectedText {
+    guard selection.editable, let bounds = frame(of: field) else { return selection }
+    return SelectedText(text: selection.text, bounds: bounds, editable: true)
+}
+
+private func findSelection(in app: NSRunningApplication, allowCopy: Bool, preferCopy: Bool) -> SelectedText? {
     let focused = focusedElement(of: app)
     if let focused {
         if isSecure(focused) { return nil }
-        if let selection = fieldSelection(focused) { return selection }
+        if preferCopy, allowCopy, isElectron(app), isEditable(focused) { return copiedSelection(from: app, field: focused) }
+        if let selection = fieldSelection(focused) { return preferCopy ? anchored(selection, to: focused) : selection }
     }
     if isElectron(app) {
         guard allowCopy, focused.map(isEditable) != true else { return nil }
@@ -171,10 +192,6 @@ private func enableAccessibilityTree(of app: NSRunningApplication?) {
 
 private func isSelectionGesture(_ event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags
-    guard event.type == .leftMouseUp else {
-        return modifiers.contains(.shift) && selectionKeys.contains(event.keyCode)
-            || modifiers.contains(.command) && event.keyCode == selectAllKey
-    }
     let location = NSEvent.mouseLocation
     let distance = hypot(location.x - mouseDownLocation.x, location.y - mouseDownLocation.y)
     return distance > 3 || event.clickCount >= 2 || modifiers.contains(.shift)
@@ -280,6 +297,15 @@ public func activate() {
     DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
 }
 
+@_cdecl("bf_activate_app")
+public func activateApp(_ pid: Int32) {
+    DispatchQueue.main.async {
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        NSApp.yieldActivation(to: app)
+        app.activate()
+    }
+}
+
 @_cdecl("bf_is_already_running")
 public func isAlreadyRunning() -> Bool {
     guard let bundleId = Bundle.main.bundleIdentifier, bundleId == "dev.bifrost.app" else { return false }
@@ -383,10 +409,10 @@ public func detectLanguage(
 }
 
 @_cdecl("bf_read_selection")
-public func readSelection(_ pid: Int32, _ allowCopy: Bool) -> UnsafeMutablePointer<CChar>? {
+public func readSelection(_ pid: Int32, _ allowCopy: Bool, _ preferCopy: Bool) -> UnsafeMutablePointer<CChar>? {
     guard let app = NSWorkspace.shared.frontmostApplication,
           app.processIdentifier == pid, pid != getpid(),
-          let found = findSelection(in: app, allowCopy: allowCopy) else { return nil }
+          let found = findSelection(in: app, allowCopy: allowCopy, preferCopy: preferCopy) else { return nil }
     let selection = Selection(
         text: found.text, pid: app.processIdentifier,
         x: found.bounds.minX, y: found.bounds.minY, width: found.bounds.width, height: found.bounds.height,
@@ -415,11 +441,18 @@ public func copyText(_ text: UnsafePointer<CChar>) {
     NSPasteboard.general.setString(String(cString: text), forType: .string)
 }
 
+private func keyboardSelection(_ event: NSEvent) -> WatchEvent? {
+    guard event.type == .keyDown else { return nil }
+    let modifiers = event.modifierFlags
+    if modifiers.contains(.command), !modifiers.contains(.shift), event.keyCode == selectAllKey { return .selectedAll }
+    return modifiers.contains(.shift) && selectionKeys.contains(event.keyCode) ? .selectionMayHaveChanged : nil
+}
+
 @_cdecl("bf_watch")
 public func watch(_ callback: @escaping @convention(c) (Int32) -> Void) {
     let notify = { (event: WatchEvent) in callback(event.rawValue) }
     DispatchQueue.main.async {
-        let gestures = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp, .keyUp]) { event in
+        let gestures = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { event in
             if !isSynthetic(event), isSelectionGesture(event) { notify(.selectionMayHaveChanged) }
         }
         let interactions = NSEvent.addGlobalMonitorForEvents(
@@ -429,6 +462,7 @@ public func watch(_ callback: @escaping @convention(c) (Int32) -> Void) {
             if event.type == .scrollWheel, !isDeliberateScroll(event) { return }
             if event.type == .leftMouseDown { mouseDownLocation = NSEvent.mouseLocation }
             notify(.userInteracted)
+            if let selection = keyboardSelection(event) { notify(selection) }
         }
         let center = NSWorkspace.shared.notificationCenter
         let changes = [

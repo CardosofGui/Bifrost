@@ -6,7 +6,7 @@
 
 **Selecione um texto em qualquer app. Traduza ou melhore a escrita ali mesmo.**
 
-<a href="../../releases/latest"><img src="docs/images/badges/versao.svg" height="24" alt="Versão 1.3.0"></a>
+<a href="../../releases/latest"><img src="docs/images/badges/versao.svg" height="24" alt="Versão 1.4.0"></a>
 <img src="docs/images/badges/macos.svg" height="24" alt="macOS 14 ou superior">
 <img src="docs/images/badges/windows.svg" height="24" alt="Windows 10 ou superior">
 <img src="docs/images/badges/kotlin.svg" height="24" alt="Kotlin com Compose Desktop">
@@ -30,7 +30,8 @@ O Bifrost fica em segundo plano, na barra do Mac ou na bandeja do Windows. Quand
 - **Tradução por regras:** português vira espanhol, espanhol vira português, ou o par que você definir entre 16 idiomas.
 - **Melhoria de escrita:** mais profissional, mais claro, mais curto ou com a gramática corrigida.
 - **Suas próprias ações:** crie as suas, edite as padrão e restaure o original quando quiser.
-- **Melhorar e traduzir em sequência:** ajuste o texto e traduza a versão melhorada.
+- **Melhorar e traduzir em sequência:** melhore e depois traduza, ou traduza e depois melhore, mantendo o idioma.
+- **Ajuste manual:** edite o resultado antes de copiar ou substituir.
 - **Só onde você quer:** escolha em quais apps ele funciona.
 - **Sua IA:** usa o Claude Code ou o Codex já instalados, outra CLI ou uma API compatível com a da OpenAI. No Claude e no Codex, você escolhe o modelo.
 

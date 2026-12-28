@@ -19,6 +19,7 @@ internal interface BifrostLibrary : Library {
     fun bf_active_app(): Pointer?
     fun bf_running_apps(): Pointer?
     fun bf_activate()
+    fun bf_activate_app(pid: Int)
     fun bf_is_already_running(): Byte
     fun bf_login_item_status(): Int
     fun bf_set_login_item(enabled: Byte): Byte
@@ -28,7 +29,7 @@ internal interface BifrostLibrary : Library {
     fun bf_delete_secret(account: String)
     fun bf_prepare_app(pid: Int)
     fun bf_detect_language(text: String, supported: String, preferred: String): Pointer?
-    fun bf_read_selection(pid: Int, allowCopy: Byte): Pointer?
+    fun bf_read_selection(pid: Int, allowCopy: Byte, preferCopy: Byte): Pointer?
     fun bf_free(pointer: Pointer)
     fun bf_replace_selection(text: String, pid: Int, forcePaste: Byte): Int
     fun bf_copy(text: String)
@@ -59,6 +60,18 @@ object MacPlatform : Platform {
 
     override fun keepUnfocused(window: Window) = Unit
 
+    override fun takeKeyboard(window: Window): (Boolean) -> Unit {
+        val previous = activeApp()
+        window.focusableWindowState = true
+        library.bf_activate()
+        window.toFront()
+        window.requestFocus()
+        return { returnFocus ->
+            if (returnFocus && previous != null) library.bf_activate_app(previous.pid)
+            window.focusableWindowState = false
+        }
+    }
+
     override fun isAlreadyRunning() = library.bf_is_already_running() != 0.toByte()
 
     override fun loginItemStatus(): LoginItemStatus = LoginItemStatus.entries[library.bf_login_item_status()]
@@ -79,8 +92,8 @@ object MacPlatform : Platform {
 
     override fun prepare(app: ActiveApp) = library.bf_prepare_app(app.pid)
 
-    override fun readSelection(app: ActiveApp, allowCopy: Boolean): Selection? =
-        library.bf_read_selection(app.pid, allowCopy.toNative()).consume()?.let { Json.decodeFromString<Selection>(it) }
+    override fun readSelection(app: ActiveApp, allowCopy: Boolean, preferCopy: Boolean): Selection? =
+        library.bf_read_selection(app.pid, allowCopy.toNative(), preferCopy.toNative()).consume()?.let { Json.decodeFromString<Selection>(it) }
 
     override fun detectLanguage(text: String, preferred: Collection<Language>): Language? =
         library.bf_detect_language(text, Language.entries.codes(), preferred.codes()).consume()?.let(Language::fromCode)

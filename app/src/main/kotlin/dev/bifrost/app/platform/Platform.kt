@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 import java.awt.Window
 import java.nio.file.Path
 
-enum class WatchEvent { SELECTION_MAY_HAVE_CHANGED, USER_INTERACTED, ACTIVE_APP_CHANGED, SHORTCUT_PRESSED }
+enum class WatchEvent { SELECTION_MAY_HAVE_CHANGED, USER_INTERACTED, ACTIVE_APP_CHANGED, SHORTCUT_PRESSED, SELECTED_ALL }
 
 enum class LoginItemStatus { DISABLED, ENABLED, NEEDS_APPROVAL }
 
@@ -60,6 +60,7 @@ interface Platform {
     fun runningApps(): List<ActiveApp>
     fun activate(window: Window)
     fun keepUnfocused(window: Window)
+    fun takeKeyboard(window: Window): (returnFocus: Boolean) -> Unit
     fun isAlreadyRunning(): Boolean
     fun loginItemStatus(): LoginItemStatus
     fun setLoginItem(enabled: Boolean): Boolean
@@ -68,7 +69,7 @@ interface Platform {
     fun saveApiKey(origin: String, key: String): Boolean
     fun deleteApiKey(origin: String)
     fun prepare(app: ActiveApp)
-    fun readSelection(app: ActiveApp, allowCopy: Boolean): Selection?
+    fun readSelection(app: ActiveApp, allowCopy: Boolean, preferCopy: Boolean = false): Selection?
     fun detectLanguage(text: String, preferred: Collection<Language>): Language?
     fun replace(selection: Selection, text: String): ReplaceMethod
     fun copy(text: String)

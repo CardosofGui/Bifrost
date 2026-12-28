@@ -60,6 +60,26 @@ class RealWindowTest {
     }
 
     @Test
+    fun overlayTakesAndReturnsTheKeyboard() {
+        if (!enabled) return
+        lateinit var overlay: OverlayWindow
+        lateinit var release: (Boolean) -> Unit
+        onUi {
+            overlay = OverlayWindow()
+            platform.keepUnfocused(overlay.window)
+            overlay.preload()
+            overlay.showAt(Selection("Oi", 1, 300.0, 300.0, 50.0, 20.0, editable = true))
+            release = platform.takeKeyboard(overlay.window)
+        }
+        Thread.sleep(1_000)
+        println("EDITOR focused=${overlay.window.isFocused}")
+        assertTrue(overlay.window.focusableWindowState)
+        onUi { release(true) }
+        assertFalse(overlay.window.focusableWindowState)
+        onUi(overlay::hide)
+    }
+
+    @Test
     fun secretStoreSavesUpdatesAndDeletes() {
         if (!enabled) return
         val account = "https://bifrost-test.invalid"

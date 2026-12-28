@@ -14,6 +14,7 @@ import dev.bifrost.app.overlay.OverlayActions
 import dev.bifrost.app.overlay.OverlayContent
 import dev.bifrost.app.overlay.OverlayState
 import dev.bifrost.app.overlay.OverlayWindow
+import dev.bifrost.app.overlay.toImprovementContext
 import dev.bifrost.app.overlay.toTranslationContext
 import dev.bifrost.core.SettingsStore
 import dev.bifrost.core.TextRequest
@@ -26,6 +27,8 @@ import kotlinx.coroutines.launch
 import javax.swing.SwingUtilities
 
 private val READ_DELAYS = listOf(150L, 250L, 500L)
+private val OWN_PID = ProcessHandle.current().pid().toInt()
+private const val SELECTION_CHANGED = "A seleção mudou. Copie o texto ou selecione o original de novo."
 
 interface PanelNavigator {
     fun openNewAction()
@@ -44,6 +47,9 @@ class SelectionController(
     private var pendingRead: Job? = null
     private var pendingWork: Job? = null
     private var state by mutableStateOf<OverlayState>(OverlayState.Hidden)
+    private var keyboard: ((Boolean) -> Unit)? = null
+    private var confirmsSelection = false
+    private val isEditing get() = state is OverlayState.Editing
 
     init {
         platform.keepUnfocused(overlay.window)
@@ -62,29 +68,34 @@ class SelectionController(
 
     fun refreshActiveApp() {
         val app = platform.activeApp()
+        if (isEditing && app?.pid == OWN_PID) return
         val owner = (state as? OverlayState.Visible)?.context?.selection?.pid
-        if (owner != null && owner != app?.pid) close()
+        if (owner != null && owner != app?.pid) dismiss()
         if (app != null && isAllowed(app)) platform.prepare(app) else dismiss()
         onActiveAppChanged(app)
     }
 
-    private fun handle(event: WatchEvent) = when (event) {
-        WatchEvent.SELECTION_MAY_HAVE_CHANGED -> scheduleRead()
-        WatchEvent.USER_INTERACTED -> dismiss()
-        WatchEvent.ACTIVE_APP_CHANGED -> refreshActiveApp()
-        WatchEvent.SHORTCUT_PRESSED -> Unit
+    private fun handle(event: WatchEvent) {
+        if (isEditing && event != WatchEvent.ACTIVE_APP_CHANGED) return
+        when (event) {
+            WatchEvent.SELECTION_MAY_HAVE_CHANGED -> scheduleRead(selectedAll = false)
+            WatchEvent.SELECTED_ALL -> scheduleRead(selectedAll = true)
+            WatchEvent.USER_INTERACTED -> dismiss()
+            WatchEvent.ACTIVE_APP_CHANGED -> refreshActiveApp()
+            WatchEvent.SHORTCUT_PRESSED -> Unit
+        }
     }
 
     private fun isAllowed(app: ActiveApp) = store.settings.value.isActiveIn(app.bundleId)
 
-    private fun scheduleRead() {
+    private fun scheduleRead(selectedAll: Boolean) {
         pendingRead?.cancel()
         val app = platform.activeApp()?.takeIf(::isAllowed) ?: return
         pendingRead = scope.launch {
             val selection = READ_DELAYS.firstNotNullOfOrNull { wait ->
                 delay(wait)
-                val allowCopy = store.settings.value.readByCopying && wait == READ_DELAYS.first()
-                platform.readSelection(app, allowCopy)?.takeIf { it.text.isNotBlank() }
+                val allowCopy = store.settings.value.readByCopying && (selectedAll || wait == READ_DELAYS.first())
+                platform.readSelection(app, allowCopy, preferCopy = selectedAll)?.takeIf { it.text.isNotBlank() }
             } ?: return@launch
             val offer = offerFor(selection) ?: return@launch
             ensureActive()
@@ -101,6 +112,7 @@ class SelectionController(
     private fun show(context: OfferContext) {
         val app = platform.activeApp() ?: return
         if (app.pid != context.selection.pid || !isAllowed(app)) return
+        confirmsSelection = false
         state = OverlayState.Offer(context)
         overlay.showAt(context.selection)
         engines.warmUp(store.settings.value.engineConfig)
@@ -113,6 +125,17 @@ class SelectionController(
         val context = result.toTranslationContext(platform.detectLanguage(result.text, preferred))
         run(context, Operation.Translate(context.target))
     }
+
+    override fun improve(result: OverlayState.Result) = chooseAction(result.toImprovementContext())
+
+    override fun edit(result: OverlayState.Result) {
+        pendingRead?.cancel()
+        confirmsSelection = true
+        moveTo(OverlayState.Editing(result))
+        keyboard = platform.takeKeyboard(overlay.window)
+    }
+
+    override fun finishEditing(result: OverlayState.Result) = moveTo(result)
 
     override fun chooseLanguage(context: OfferContext) = moveTo(OverlayState.ChooseLanguage(context))
 
@@ -132,7 +155,7 @@ class SelectionController(
         val text = context.text
         val request = when (operation) {
             is Operation.Translate -> TextRequest.Translate(text, context.source, operation.target)
-            is Operation.Improve -> TextRequest.Improve(text, operation.action)
+            is Operation.Improve -> TextRequest.Improve(text, context.source, operation.action)
         }
         OverlayState.Result(context, operation, engines.run(store.settings.value.engineConfig, request))
     } catch (cancellation: CancellationException) {
@@ -142,11 +165,23 @@ class SelectionController(
     }
 
     override fun replace(result: OverlayState.Result) {
+        val confirm = confirmsSelection
         close()
         scope.launch {
-            val outcome = platform.replace(result.context.selection, result.text)
-            if (outcome == ReplaceMethod.FAILED) SwingUtilities.invokeLater { showAgain(result) }
+            val selection = result.context.selection
+            val failed = when {
+                confirm && !isStillSelected(selection) -> result.copy(notice = SELECTION_CHANGED)
+                platform.replace(selection, result.text) == ReplaceMethod.FAILED -> result
+                else -> return@launch
+            }
+            SwingUtilities.invokeLater { showAgain(failed) }
         }
+    }
+
+    private fun isStillSelected(selection: Selection): Boolean {
+        val app = platform.activeApp()?.takeIf { it.pid == selection.pid } ?: return false
+        val current = platform.readSelection(app, store.settings.value.readByCopying, preferCopy = true) ?: return false
+        return current.text.filterNot(Char::isWhitespace) == selection.text.filterNot(Char::isWhitespace)
     }
 
     private fun showAgain(result: OverlayState.Result) {
@@ -176,13 +211,20 @@ class SelectionController(
         moveTo(OverlayState.Hidden)
     }
 
+    private fun releaseKeyboard(returnFocus: Boolean) {
+        keyboard?.invoke(returnFocus)
+        keyboard = null
+    }
+
     private fun moveTo(next: OverlayState) {
         pendingWork?.cancel()
+        if (next !is OverlayState.Editing) releaseKeyboard(returnFocus = true)
         state = next
     }
 
     private fun dismiss() {
         pendingRead?.cancel()
+        releaseKeyboard(returnFocus = false)
         close()
     }
 }

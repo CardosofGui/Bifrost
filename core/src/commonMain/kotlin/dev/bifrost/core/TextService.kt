@@ -4,7 +4,7 @@ sealed interface TextRequest {
     val text: String
 
     data class Translate(override val text: String, val source: Language, val target: Language) : TextRequest
-    data class Improve(override val text: String, val action: TextAction) : TextRequest
+    data class Improve(override val text: String, val language: Language, val action: TextAction) : TextRequest
 }
 
 object PromptBuilder {
@@ -26,7 +26,8 @@ object PromptBuilder {
     private const val RETRY_NOTE = "A previous attempt wrongly repeated the source text without translating it."
 
     private fun closingFor(request: TextRequest) = when (request) {
-        is TextRequest.Improve -> "Output the resulting text now."
+        is TextRequest.Improve -> "The task may be written in another language. Unless it explicitly asks for a different output language, " +
+            "write the result in ${request.language.promptName}, the language of the source text. Output the resulting text now."
         is TextRequest.Translate -> with(request) {
             "Output the ${target.promptName} translation now. Every sentence must be written in ${target.promptName}, not in ${source.promptName}."
         }

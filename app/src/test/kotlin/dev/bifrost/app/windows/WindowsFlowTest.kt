@@ -25,10 +25,10 @@ class WindowsFlowTest {
     private val enabled = isWindows && System.getenv("BIFROST_WINDOWS") == "1"
     private val events = CopyOnWriteArrayList<WatchEvent>()
 
-    private fun read(allowCopy: Boolean = true): Selection? {
+    private fun read(allowCopy: Boolean = true, preferCopy: Boolean = false): Selection? {
         val app = assertNotNull(WindowsPlatform.activeApp())
         val started = System.nanoTime()
-        val selection = WindowsPlatform.readSelection(app, allowCopy)
+        val selection = WindowsPlatform.readSelection(app, allowCopy, preferCopy)
         println("READ ${app.bundleId} '${app.name}' length=${selection?.text?.length} editable=${selection?.editable} ms=${(System.nanoTime() - started) / 1_000_000}")
         return selection
     }
@@ -57,7 +57,7 @@ class WindowsFlowTest {
         assertNull(read())
         events.clear()
         press(KeyEvent.VK_CONTROL, KeyEvent.VK_A)
-        assertTrue(WatchEvent.SELECTION_MAY_HAVE_CHANGED in events, "$events")
+        assertTrue(WatchEvent.SELECTED_ALL in events, "$events")
         val selection = assertNotNull(read())
         assertEquals(DRAFT, selection.text)
         assertTrue(selection.editable)
@@ -89,6 +89,10 @@ class WindowsFlowTest {
         val draft = assertNotNull(read())
         assertEquals(DRAFT, draft.text)
         assertTrue(draft.editable)
+        val copied = assertNotNull(read(preferCopy = true))
+        assertEquals(DRAFT, copied.text)
+        assertTrue(copied.editable)
+        assertEquals("antes", clipboard.text())
         assertEquals(ReplaceMethod.PASTE, WindowsPlatform.replace(draft, "Enviaré el informe ñ 👍"))
         press(KeyEvent.VK_CONTROL, KeyEvent.VK_A)
         assertEquals("Enviaré el informe ñ 👍", read()?.text)

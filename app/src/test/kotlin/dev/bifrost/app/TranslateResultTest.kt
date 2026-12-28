@@ -4,6 +4,7 @@ import dev.bifrost.app.platform.Selection
 import dev.bifrost.app.overlay.OfferContext
 import dev.bifrost.app.overlay.Operation
 import dev.bifrost.app.overlay.OverlayState
+import dev.bifrost.app.overlay.toImprovementContext
 import dev.bifrost.app.overlay.toTranslationContext
 import dev.bifrost.core.BuiltInAction
 import dev.bifrost.core.Language
@@ -22,6 +23,17 @@ class TranslateResultTest {
         assertEquals(selection, next.selection)
         assertEquals(Language.SPANISH, next.target)
         assertEquals(improved, next.previous)
+    }
+
+    @Test
+    fun improvesTheTranslatedTextInItsOwnLanguage() {
+        val translated = OverlayState.Result(context, Operation.Translate(Language.ENGLISH), "can u check this")
+        val next = translated.toImprovementContext()
+        assertEquals("can u check this", next.text)
+        assertEquals(Language.ENGLISH, next.source)
+        assertEquals(Language.PORTUGUESE, next.target)
+        assertEquals(translated, next.previous)
+        assertEquals(selection, next.selection)
     }
 
     @Test

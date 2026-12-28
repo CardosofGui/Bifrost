@@ -90,12 +90,15 @@ internal class WindowsInput {
     private fun handleKeyboard(data: Memory) {
         val key = data.getShort(30).toInt() and 0xFFFF
         if (data.getInt(36) == SYNTHETIC_MARK || key in modifierKeys || foregroundPid() == ownPid) return
-        val released = data.getShort(26).toInt() and 1 != 0
-        when {
-            !released -> onEvent(WatchEvent.USER_INTERACTED)
-            isKeyDown(VK_SHIFT) && key in navigationKeys -> onEvent(WatchEvent.SELECTION_MAY_HAVE_CHANGED)
-            isKeyDown(VK_CONTROL) && key == VK_A -> onEvent(WatchEvent.SELECTION_MAY_HAVE_CHANGED)
-        }
+        if (data.getShort(26).toInt() and 1 != 0) return
+        onEvent(WatchEvent.USER_INTERACTED)
+        keyboardSelection(key)?.let(onEvent)
+    }
+
+    private fun keyboardSelection(key: Int): WatchEvent? = when {
+        isKeyDown(VK_CONTROL) && !isKeyDown(VK_SHIFT) && key == VK_A -> WatchEvent.SELECTED_ALL
+        isKeyDown(VK_SHIFT) && key in navigationKeys -> WatchEvent.SELECTION_MAY_HAVE_CHANGED
+        else -> null
     }
 
     private companion object {

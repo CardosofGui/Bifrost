@@ -20,7 +20,8 @@ private const val ALREADY_EXISTS = 183
 private const val COPY_WAIT_MILLIS = 300
 private const val LATE_COPY_MILLIS = 1_500
 private const val EXTENDED_STYLE = -20
-private const val NO_ACTIVATE_TOOL_WINDOW = 0x08000080L
+private const val NO_ACTIVATE = 0x08000000L
+private const val TOOL_WINDOW = 0x00000080L
 
 object WindowsPlatform : Platform {
     override val settingsFile = Path(System.getenv("APPDATA") ?: System.getProperty("user.home"), "Bifrost", "settings.json")
@@ -43,9 +44,27 @@ object WindowsPlatform : Platform {
 
     override fun keepUnfocused(window: Window) {
         window.addNotify()
+        setActivatable(window, false)
+    }
+
+    override fun takeKeyboard(window: Window): (Boolean) -> Unit {
+        val previous = user32.GetForegroundWindow()
+        window.focusableWindowState = true
+        setActivatable(window, true)
+        user32.SetForegroundWindow(Native.getComponentPointer(window))
+        window.requestFocus()
+        return { returnFocus ->
+            if (returnFocus && previous != null) user32.SetForegroundWindow(previous)
+            window.focusableWindowState = false
+            setActivatable(window, false)
+        }
+    }
+
+    private fun setActivatable(window: Window, activatable: Boolean) {
         val handle = Native.getComponentPointer(window)
         val style = Pointer.nativeValue(user32.GetWindowLongPtrW(handle, EXTENDED_STYLE))
-        user32.SetWindowLongPtrW(handle, EXTENDED_STYLE, Pointer(style or NO_ACTIVATE_TOOL_WINDOW))
+        val updated = if (activatable) (style and NO_ACTIVATE.inv()) or TOOL_WINDOW else style or NO_ACTIVATE or TOOL_WINDOW
+        user32.SetWindowLongPtrW(handle, EXTENDED_STYLE, Pointer(updated))
     }
 
     override fun isAlreadyRunning(): Boolean {
@@ -76,12 +95,12 @@ object WindowsPlatform : Platform {
 
     override fun prepare(app: ActiveApp) = automation.awaken(app.pid)
 
-    override fun readSelection(app: ActiveApp, allowCopy: Boolean): Selection? {
+    override fun readSelection(app: ActiveApp, allowCopy: Boolean, preferCopy: Boolean): Selection? {
         if (app.pid == ownPid || activeApp()?.pid != app.pid) return null
         val isElectron = WindowsApps.isElectron(app.pid)
         val report = (if (isElectron) automation.inspectWhenReady(app.pid) else automation.inspect(app.pid)) ?: return null
         if (report.secure) return null
-        val found = if (isElectron) electronSelection(app.pid, report, allowCopy) else report.selection
+        val found = if (isElectron) electronSelection(app.pid, report, allowCopy, preferCopy) else report.selection
         return found?.toSelection(app.pid)
     }
 
@@ -102,7 +121,8 @@ object WindowsPlatform : Platform {
         clipboard.setText(text, temporary = false)
     }
 
-    private fun electronSelection(pid: Int, report: FocusReport, allowCopy: Boolean): SelectedText? = when {
+    private fun electronSelection(pid: Int, report: FocusReport, allowCopy: Boolean, preferCopy: Boolean): SelectedText? = when {
+        report.editable && preferCopy && allowCopy -> copySelection(pid)?.copy(bounds = report.selection?.bounds, editable = true)
         report.editable -> report.selection?.takeIf(SelectedText::editable)
         allowCopy -> copySelection(pid)
         else -> null

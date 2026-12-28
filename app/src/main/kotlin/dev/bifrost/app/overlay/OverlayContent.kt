@@ -17,6 +17,20 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -56,6 +70,7 @@ fun OverlayContent(state: OverlayState, actions: OverlayActions, onSize: (IntSiz
             is OverlayState.Working -> OutcomeCard(visible.context, visible.operation, actions) { WorkingBody() }
             is OverlayState.Failure -> OutcomeCard(visible.context, visible.operation, actions) { FailureBody(visible, actions) }
             is OverlayState.Result -> OutcomeCard(visible.context, visible.operation, actions) { ResultBody(visible, actions) }
+            is OverlayState.Editing -> OutcomeCard(visible.context, visible.result.operation, actions) { EditingBody(visible.result, actions) }
         }
     }
 }
@@ -193,18 +208,50 @@ private fun ResultBody(state: OverlayState.Result, actions: OverlayActions) {
     Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
         BasicText(state.text, style = textStyle(size, lineHeight = (size * 1.42f).sp))
     }
+    state.notice?.let { Label(it, 13, color = Palette.Danger, modifier = Modifier.padding(top = 12.dp), maxLines = 3) }
     Spacer(Modifier.height(24.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         ActionButton("Copiar", BifrostIcon.COPY, ButtonTone.NEUTRAL) { actions.copy(state) }
         Spacer(Modifier.width(8.dp))
         IconButton(BifrostIcon.RETRY, "Tentar de novo") { actions.run(state.context, state.operation) }
+        IconButton(BifrostIcon.PENCIL, "Editar texto") { actions.edit(state) }
         Spacer(Modifier.weight(1f))
-        if (state.operation is Operation.Improve) {
-            ActionButton("Traduzir", BifrostIcon.LANGUAGES, ButtonTone.NEUTRAL) { actions.translate(state) }
-            Spacer(Modifier.width(8.dp))
-        }
+        NextStepButton(state, actions)
+        Spacer(Modifier.width(8.dp))
         if (state.context.selection.editable) {
             ActionButton("Substituir", BifrostIcon.REPLACE, ButtonTone.PRIMARY) { actions.replace(state) }
+        }
+    }
+}
+
+@Composable
+private fun NextStepButton(state: OverlayState.Result, actions: OverlayActions) {
+    when (state.operation) {
+        is Operation.Translate -> ActionButton("Melhorar", BifrostIcon.SPARKLES, ButtonTone.NEUTRAL) { actions.improve(state) }
+        is Operation.Improve -> ActionButton("Traduzir", BifrostIcon.LANGUAGES, ButtonTone.NEUTRAL) { actions.translate(state) }
+    }
+}
+
+@Composable
+private fun EditingBody(result: OverlayState.Result, actions: OverlayActions) {
+    var draft by remember(result) { mutableStateOf(TextFieldValue(result.text, TextRange(result.text.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(result) { focus.requestFocus() }
+    BasicTextField(
+        draft,
+        { draft = it },
+        Modifier.fillMaxWidth().heightIn(max = 260.dp).background(Palette.Card, RoundedCornerShape(10.dp)).padding(14.dp)
+            .focusRequester(focus)
+            .onPreviewKeyEvent { event -> (event.key == Key.Escape).also { if (it) actions.finishEditing(result) } },
+        textStyle = textStyle(15, lineHeight = 22.sp),
+        cursorBrush = SolidColor(Palette.Lilac),
+    )
+    Spacer(Modifier.height(20.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ActionButton("Cancelar", BifrostIcon.CLOSE, ButtonTone.NEUTRAL) { actions.finishEditing(result) }
+        Spacer(Modifier.weight(1f))
+        ActionButton("Concluir", BifrostIcon.CHECK, ButtonTone.PRIMARY, enabled = draft.text.isNotBlank()) {
+            actions.finishEditing(result.copy(text = draft.text, notice = null))
         }
     }
 }

@@ -76,6 +76,9 @@ class ScreenRenderTest {
         val improved = OverlayState.Result(context, Operation.Improve(settings.actions[0]), "Você poderia revisar a apresentação até amanhã, por favor?")
         overlay("improved", improved)
         overlay("improved-translated", OverlayState.Result(improved.toTranslationContext(null), translate, "¿Podría revisar la presentación para mañana, por favor?"))
+        val translated = OverlayState.Result(context, translate, "¿Puedes revisar la presentación para mañana?")
+        overlay("editing", OverlayState.Editing(translated))
+        overlay("changed", translated.copy(notice = "A seleção mudou. Copie o texto ou selecione o original de novo."))
         overlay("failure", OverlayState.Failure(context, translate, "Faça login na CLI pelo Terminal"))
     }
 
@@ -105,6 +108,9 @@ class ScreenRenderTest {
 
 internal object NoOverlayActions : OverlayActions {
     override fun translate(result: OverlayState.Result) = Unit
+    override fun improve(result: OverlayState.Result) = Unit
+    override fun edit(result: OverlayState.Result) = Unit
+    override fun finishEditing(result: OverlayState.Result) = Unit
     override fun goBack(context: OfferContext) = Unit
     override fun chooseLanguage(context: OfferContext) = Unit
     override fun chooseAction(context: OfferContext) = Unit
